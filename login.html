@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ink &amp; Voice 로그인</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #7fa9db; --yellow: #ddd400; --indigo: #3f4194; --panel: #dfe3ef; --head: #bcd9f2; --ink: #111; --red: #e3161b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
+    font-family: "Noto Serif KR", "Times New Roman", serif; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .wrap { width: min(440px, 100%); text-align: center; }
+  .logo { font-size: 64px; margin: 0 0 28px; font-weight: 400; letter-spacing: -1px; }
+  .logo .ink { color: var(--yellow); } .logo .amp { color: #3b3b3b; } .logo .voice { color: var(--indigo); }
+  .box { background: var(--panel); border: 10px solid var(--yellow); border-radius: 40px; padding: 36px 32px; text-align: left; }
+  .box h2 { margin: 0 0 22px; font-weight: 400; font-size: 26px; letter-spacing: 2px; text-align: center; }
+  label { display: block; font-size: 14px; margin: 14px 0 6px; }
+  input[type=text], input[type=password] { width: 100%; padding: 12px 16px; border: 3px solid var(--ink); border-radius: 14px;
+    font: inherit; font-size: 16px; background: #fff; }
+  input:focus { outline: 3px solid var(--indigo); outline-offset: 2px; }
+  .remember { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 14px; }
+  button { width: 100%; margin-top: 24px; padding: 14px; font: inherit; font-size: 20px; letter-spacing: 2px; cursor: pointer;
+    background: var(--indigo); color: #fff; border: 6px solid var(--yellow); border-radius: 22px; }
+  button:hover { filter: brightness(1.1); }
+  .err { color: var(--red); font-size: 14px; margin-top: 12px; min-height: 20px; text-align: center; }
+  .hint { margin-top: 18px; font-size: 13px; color: #24304a; }
+  @media (max-width: 480px) { .logo { font-size: 48px; } .box { padding: 28px 20px; border-width: 8px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="logo"><span class="ink">Ink</span> <span class="amp">&amp;</span> <span class="voice">voice</span></h1>
+  <form class="box" id="form">
+    <h2>LOG-IN</h2>
+    <label for="id">아이디</label>
+    <input type="text" id="id" autocomplete="username" autofocus required>
+    <label for="pw">비밀번호</label>
+    <input type="password" id="pw" autocomplete="current-password" required>
+    <label class="remember"><input type="checkbox" id="remember"> 로그인 상태 유지</label>
+    <button type="submit">ENTER</button>
+    <div class="err" id="err"></div>
+  </form>
+  <p class="hint">계정은 선생님께 받으세요.</p>
+</div>
+<script src="auth.js"></script>
+<script>
+  if (Auth.current()) location.replace('index.html');
+  document.getElementById('form').onsubmit = e => {
+    e.preventDefault();
+    const ok = Auth.login(id.value, pw.value, remember.checked);
+    if (ok) location.href = 'index.html';
+    else { err.textContent = '아이디 또는 비밀번호가 맞지 않아요.'; pw.value = ''; pw.focus(); }
+  };
+</script>
+</body>
+</html>

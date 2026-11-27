@@ -1,0 +1,668 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ink &amp; Voice 낭독 녹음</title>
+<script src="auth.js"></script>
+<script>if (!Auth.current()) location.replace('login.html');</script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #7fa9db; --yellow: #ddd400; --indigo: #3f4194; --panel: #dfe3ef; --head: #bcd9f2;
+    --ink: #111; --blue: #2a6bbf; --red: #e3161b; --person: #5590cc;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Noto Serif KR", "Times New Roman", serif; }
+  button { font: inherit; }
+
+  .topbar { display: flex; justify-content: space-between; align-items: flex-end; padding: 24px 40px 0; }
+  .logo { font-size: 56px; margin: 0; font-weight: 400; letter-spacing: -1px; }
+  .logo .ink { color: var(--yellow); } .logo .amp { color: #3b3b3b; } .logo .voice { color: var(--indigo); }
+  .brand { display: flex; align-items: center; gap: 18px; }
+  .brand-logo { height: 76px; width: auto; background: #fff; border-radius: 18px; padding: 6px 8px; }
+  @media (max-width: 640px) { .brand { gap: 10px; } .brand-logo { height: 52px; border-radius: 12px; } }
+  .logout { background: none; border: 0; font-size: 22px; letter-spacing: 1px; cursor: pointer; color: var(--ink); align-self: flex-start; }
+  .logout:hover { text-decoration: underline; }
+
+  .app { display: grid; grid-template-columns: 400px 1fr; gap: 40px; padding: 24px 40px 40px; }
+  .app.with-feedback { grid-template-columns: 400px 1fr 340px; }
+
+  /* 왼쪽: 프로필 */
+  .side { display: flex; flex-direction: column; gap: 28px; }
+  .profile { display: grid; grid-template-columns: 1fr 1fr; background: var(--panel); border: 10px solid var(--yellow);
+    border-radius: 40px; overflow: hidden; }
+  .avatar { border-right: 10px solid var(--yellow); display: flex; align-items: flex-end; justify-content: center;
+    cursor: pointer; aspect-ratio: 1 / 1.15; overflow: hidden; }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .avatar svg { width: 90%; color: var(--person); }
+  .avatar-col { display: flex; flex-direction: column; border-right: 10px solid var(--yellow); }
+  .avatar-col .avatar { border-right: 0; flex: 1; }
+  .pick-btn { border: 0; border-top: 4px solid var(--yellow); background: var(--indigo); color: #fff; padding: 10px 6px;
+    font-size: 14px; letter-spacing: 1px; cursor: pointer; }
+  .pick-btn:hover { filter: brightness(1.15); }
+  .info { padding: 20px 16px; font-size: 13px; line-height: 1.9; }
+  .info b { font-weight: 600; font-size: 12px; letter-spacing: 1px; }
+  .info .name { font-size: 20px; font-weight: 700; letter-spacing: 1px; margin: 4px 0 8px; line-height: 1.3; }
+
+  /* 왼쪽: 녹음하기 */
+  .btn-rec { width: 100%; aspect-ratio: 2 / 1; background: var(--yellow); border: 12px solid var(--indigo); border-radius: 44px;
+    font-size: 40px; color: var(--ink); cursor: pointer; letter-spacing: 1px; transition: transform .1s; }
+  .btn-rec small { display: block; font-size: 15px; letter-spacing: 3px; margin-top: 4px; }
+  .btn-rec:hover { transform: translateY(-2px); }
+  .btn-guide { width: 100%; background: var(--indigo); color: #fff; border: 8px solid var(--yellow); border-radius: 26px;
+    padding: 14px; font-size: 20px; letter-spacing: 1px; cursor: pointer; }
+  .guide { display: none; background: var(--panel); border: 6px solid var(--indigo); border-radius: 24px; padding: 16px 20px 16px 38px;
+    margin: 0; font-size: 14px; line-height: 1.9; }
+  .guide.open { display: block; }
+
+  /* 가운데: 표 */
+  .section-title { margin: 0 0 12px; font-size: 32px; font-weight: 400; color: var(--yellow); }
+  .table-wrap { border: 14px solid var(--ink); border-radius: 40px; overflow: hidden; background: var(--panel); }
+  table { width: 100%; border-collapse: collapse; font-size: 18px; }
+  th, td { border: 4px solid var(--ink); padding: 14px 16px; text-align: left; height: 62px; }
+  tr > :first-child { border-left: 0; } tr > :last-child { border-right: 0; }
+  thead th { border-top: 0; background: var(--head); font-weight: 400; font-size: 22px; text-align: center; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr[data-id] { cursor: pointer; }
+  tbody tr[data-id]:hover td { background: #d2d9ea; }
+  tr.active td { background: #fbf7b8 !important; }
+  tr.done td { color: var(--blue); }
+  td.date { white-space: nowrap; width: 150px; letter-spacing: 1px; }
+  td.check, th.check { width: 90px; text-align: center; }
+  td.fb, th.fb { width: 140px; text-align: center; }
+  .chk { width: 30px; height: 30px; border: 4px solid var(--ink); border-radius: 6px; background: #fff; cursor: pointer;
+    padding: 0; font-size: 20px; line-height: 1; font-weight: 700; color: #fff; vertical-align: middle; }
+  .chk.on { background: var(--ink); }
+  .chk.on::after { content: '✓'; }
+  .chk:disabled { opacity: .3; cursor: default; }
+  .dot { display: inline-block; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); vertical-align: middle; }
+  .dot.blue { background: var(--blue); }
+  .legend { display: flex; gap: 28px; margin-top: 12px; font-size: 15px; align-items: center; }
+  .legend span { display: inline-flex; align-items: center; gap: 8px; }
+  .legend .dot { width: 18px; height: 18px; }
+  .legend .blue-t { color: var(--blue); }
+  .empty td { text-align: center; color: #4a5470; font-size: 15px; }
+
+  /* 오른쪽: 결과 */
+  .feedback-card { position: sticky; top: 24px; background: var(--panel); border: 10px solid var(--indigo); border-radius: 36px;
+    padding: 22px; display: flex; flex-direction: column; gap: 12px; }
+  .feedback-card h3 { margin: 0; font-size: 28px; font-weight: 400; color: var(--indigo); display: flex; justify-content: space-between; align-items: center; }
+  .x { border: 0; background: none; font-size: 28px; cursor: pointer; color: var(--ink); line-height: 1; }
+  .feedback-card video { width: 100%; border-radius: 18px; background: #000; border: 4px solid var(--ink); }
+  .feedback-card .script { font-size: 14px; white-space: pre-wrap; max-height: 130px; overflow: auto; background: #fff;
+    border-radius: 14px; padding: 12px; border: 3px solid var(--ink); }
+  .feedback-card .fb-text { background: #fff; border: 3px solid var(--ink); border-radius: 14px; padding: 12px; min-height: 90px;
+    font-size: 15px; white-space: pre-wrap; }
+  .feedback-card .fb-text.wait { color: #6a7290; }
+  .pill { border: 4px solid var(--ink); background: #fff; border-radius: 999px; padding: 8px 18px; cursor: pointer; font-size: 15px; }
+  .pill.red { background: var(--red); color: #fff; border-color: var(--red); }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+
+  /* 녹음 모달 */
+  .modal { position: fixed; inset: 0; background: rgba(30, 40, 80, .55); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
+  .modal.open { display: flex; }
+  .modal-box { width: min(1000px, 100%); max-height: 100%; overflow: auto; background: var(--bg); border: 12px solid var(--yellow);
+    border-radius: 44px; padding: 28px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .modal-col { display: flex; flex-direction: column; gap: 14px; }
+  .modal-box, .crop-box { position: relative; }
+  .win-ctrl { position: absolute; top: 10px; right: 14px; display: flex; gap: 8px; z-index: 2; }
+  .win-ctrl button { width: 40px; height: 40px; border-radius: 50%; border: 4px solid var(--ink); background: #fff; cursor: pointer;
+    font-size: 18px; line-height: 1; display: flex; align-items: center; justify-content: center; padding: 0; }
+  .win-ctrl button:hover { background: var(--yellow); }
+  .win-ctrl .close:hover { background: var(--red); color: #fff; }
+  .modal-box { padding-top: 60px; }
+  /* 확대 모드: 화면 가득 */
+  .modal.max { padding: 0; }
+  .modal.max .modal-box { width: 100vw; height: 100vh; max-height: none; border-radius: 0; grid-template-columns: 1.5fr 1fr; }
+  .modal.max #stage { aspect-ratio: auto; height: calc(100vh - 190px); object-fit: contain; }
+  .modal.max .prompter, .modal.max textarea#scriptInput { height: 34vh; font-size: 28px; }
+  .modal #preview { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  #stage { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 26px; background: #000; border: 8px solid var(--ink); display: block; }
+
+  /* 효과 패널 */
+  .fx { background: var(--panel); border: 4px solid var(--ink); border-radius: 22px; padding: 12px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .tabs button { flex: 1; border: 3px solid var(--ink); background: #fff; border-radius: 999px; padding: 6px; cursor: pointer; font-size: 15px; }
+  .tabs button.on { background: var(--indigo); color: #fff; }
+  .opt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 8px; max-height: 210px; overflow: auto; padding: 2px; }
+  .opt { border: 3px solid transparent; background: none; border-radius: 12px; padding: 2px; cursor: pointer; font-size: 12px; text-align: center; }
+  .opt .thumb { width: 100%; aspect-ratio: 4/3; border-radius: 9px; border: 2px solid #9aa3bb; background: #fff center/cover no-repeat;
+    display: flex; align-items: center; justify-content: center; font-size: 20px; }
+  .opt.on { border-color: var(--indigo); background: #fff; }
+  .slider { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 8px; font-size: 14px; margin: 8px 0; }
+  .slider input { accent-color: var(--indigo); }
+  .fx-status { font-size: 12px; color: #3d4766; margin-top: 8px; min-height: 16px; }
+  .ocr-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .ocr-btn { background: var(--yellow); border: 4px solid var(--indigo); border-radius: 999px; padding: 8px 16px; cursor: pointer; font-size: 15px; }
+  .ocr-btn:disabled { opacity: .5; cursor: default; }
+  .ocr-status { font-size: 13px; color: #24304a; }
+
+  /* 본문 영역 고르기 */
+  #cropModal { z-index: 20; }
+  .crop-box { width: min(900px, 100%); max-height: 100%; overflow: auto; background: var(--panel); border: 12px solid var(--yellow);
+    border-radius: 36px; padding: 22px; display: flex; flex-direction: column; gap: 14px; align-items: center; }
+  .crop-box h3 { margin: 0; font-weight: 400; font-size: 24px; color: var(--indigo); }
+  .crop-stage { position: relative; display: inline-block; touch-action: none; user-select: none; cursor: crosshair; line-height: 0; }
+  .crop-stage img { max-width: 100%; max-height: 62vh; display: block; border-radius: 10px; pointer-events: none; }
+  .crop-rect { position: absolute; border: 4px solid var(--red); box-shadow: 0 0 0 9999px rgba(20, 25, 50, .45); cursor: move; }
+  .crop-rect i { position: absolute; width: 18px; height: 18px; background: #fff; border: 3px solid var(--red); border-radius: 50%; }
+  .crop-rect i[data-h=nw] { left: -11px; top: -11px; cursor: nwse-resize; } .crop-rect i[data-h=ne] { right: -11px; top: -11px; cursor: nesw-resize; }
+  .crop-rect i[data-h=sw] { left: -11px; bottom: -11px; cursor: nesw-resize; } .crop-rect i[data-h=se] { right: -11px; bottom: -11px; cursor: nwse-resize; }
+  .crop-hint { font-size: 14px; color: #24304a; text-align: center; }
+  .modal input[type=text], .modal textarea { width: 100%; border: 4px solid var(--ink); border-radius: 18px; padding: 12px 16px; font: inherit; font-size: 16px; background: var(--panel); }
+  .modal textarea { height: 230px; resize: vertical; }
+  .prompter { height: 230px; overflow: hidden; border-radius: 18px; background: var(--indigo); color: #fff; padding: 16px 20px;
+    font-size: 24px; line-height: 1.7; white-space: pre-wrap; display: none; border: 4px solid var(--ink); }
+  .timer { font-variant-numeric: tabular-nums; font-size: 26px; color: var(--ink); letter-spacing: 2px; }
+  .timer.on { color: var(--red); }
+  .speed { font-size: 14px; display: flex; align-items: center; gap: 10px; }
+  .speed input { flex: 1; accent-color: var(--indigo); }
+  .rec-btn { background: var(--red); color: #fff; border: 4px solid var(--ink); border-radius: 999px; padding: 10px 22px; cursor: pointer; font-size: 16px; }
+  .pill:disabled { opacity: .4; cursor: default; }
+
+  @media (max-width: 1100px) {
+    .app, .app.with-feedback { grid-template-columns: 1fr; }
+    .side { max-width: 520px; }
+  }
+  @media (max-width: 640px) {
+    .topbar, .app { padding-left: 16px; padding-right: 16px; }
+    .logo { font-size: 40px; } .logout { font-size: 16px; }
+    table { font-size: 15px; } thead th { font-size: 16px; } th, td { padding: 10px 8px; }
+    td.date { width: auto; } td.fb, th.fb { width: 90px; }
+    .table-wrap { border-width: 8px; border-radius: 28px; }
+    .modal-box { grid-template-columns: 1fr; padding: 18px; border-radius: 30px; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <img class="brand-logo" src="logo-knowhow.png" alt="KNOWHOW NEWYORK">
+    <h1 class="logo"><span class="ink">Ink</span> <span class="amp">&amp;</span> <span class="voice">voice</span></h1>
+  </div>
+  <button class="logout" id="logout">LOG-OUT</button>
+</header>
+
+<div class="app" id="app">
+  <!-- 왼쪽: 프로필 + 녹음하기 -->
+  <aside class="side">
+    <div class="profile">
+      <div class="avatar-col">
+        <div class="avatar" id="avatar" title="사진 변경">
+          <svg viewBox="0 0 100 115" fill="currentColor"><circle cx="50" cy="38" r="24"/><path d="M4 115c0-30 20-50 46-50s46 20 46 50z"/></svg>
+        </div>
+        <button class="pick-btn" id="pickAvatar">🖼 캐릭터 고르기</button>
+      </div>
+      <input type="file" id="avatarInput" accept="image/*" hidden>
+      <div class="info">
+        <b>INFO</b>
+        <div class="name" id="name"></div>
+        Advisor: <span id="advisor"></span><br>
+        Speaking Grade:<br><span id="level"></span>
+      </div>
+    </div>
+    <button class="btn-rec" id="openRec">녹음하기<small>RECORD</small></button>
+    <button class="btn-guide" id="guideBtn">RECORDING GUIDE</button>
+    <ol class="guide" id="guide">
+      <li>제목과 영어 대본을 입력해요</li>
+      <li>카메라와 마이크를 허용해요</li>
+      <li>녹화를 누르면 대본이 천천히 올라가요</li>
+      <li>다 읽었으면 정지 → 저장</li>
+      <li>선생님 피드백은 표의 Feedback에서 확인해요</li>
+    </ol>
+  </aside>
+
+  <!-- 가운데: 기록 표 -->
+  <main>
+    <h2 class="section-title">SPEAKING - Records</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Date</th><th>Title</th><th class="check">완료</th><th class="fb">Feedback</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div class="legend">
+      <span><i class="dot"></i>Waiting</span>
+      <span class="blue-t"><i class="dot blue"></i>Completed</span>
+    </div>
+  </main>
+
+  <!-- 오른쪽: 결과 -->
+  <section id="feedback" hidden></section>
+</div>
+
+<!-- 녹음 모달 -->
+<div class="modal" id="modal">
+  <div class="modal-box">
+    <div class="win-ctrl">
+      <button id="maxRec" title="크게 보기" aria-label="크게 보기">⤢</button>
+      <button class="close" id="xRec" title="닫기" aria-label="닫기">✕</button>
+    </div>
+    <div class="modal-col">
+      <video id="preview" autoplay muted playsinline></video>
+      <canvas id="stage" width="640" height="480"></canvas>
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <span class="timer" id="timer">00:00</span>
+        <div class="row">
+          <button class="rec-btn" id="recBtn">● 녹화</button>
+          <button class="pill" id="saveBtn" disabled>저장</button>
+          <button class="pill" id="closeRec">닫기</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-col">
+      <input type="text" id="titleInput" placeholder="Title (예: The Life Cycle of a Frog)">
+      <div class="ocr-row">
+        <button class="ocr-btn" id="ocrFile">📷 책 사진으로 대본 가져오기</button>
+        <button class="ocr-btn" id="ocrCam" title="책을 카메라에 비추고 누르세요">🎥 지금 카메라로 찍기</button>
+        <input type="file" id="ocrInput" accept="image/*" capture="environment" hidden>
+        <span class="ocr-status" id="ocrStatus"></span>
+      </div>
+      <textarea id="scriptInput" placeholder="여기에 읽을 영어 대본을 붙여넣거나, 위 버튼으로 책 사진을 찍으면 글자를 자동으로 가져와요."></textarea>
+      <div class="prompter" id="prompter"></div>
+      <label class="speed">대본 속도 <input type="range" id="speed" min="0" max="60" value="20"></label>
+
+      <div class="fx">
+        <div class="tabs">
+          <button data-tab="bg" class="on">배경</button>
+          <button data-tab="band">머리띠</button>
+          <button data-tab="beauty">뽀샵</button>
+        </div>
+        <div data-panel="bg">
+          <div class="opt-grid" id="bgGrid"></div>
+          <label class="slider" title="머리카락이 잘리면 오른쪽으로, 뒤 배경이 남으면 왼쪽으로">머리카락 살리기 <input type="range" data-fx="hair" min="0" max="1" step="0.05"></label>
+        </div>
+        <div data-panel="band" hidden><div class="opt-grid" id="bandGrid"></div></div>
+        <div data-panel="beauty" hidden>
+          <label class="slider">뽀샤시 피부 <input type="range" data-fx="smooth" min="0" max="0.7" step="0.05"></label>
+          <label class="slider">밝기 <input type="range" data-fx="bright" min="0.85" max="1.35" step="0.01"></label>
+          <label class="slider">화사함 <input type="range" data-fx="glow" min="0.8" max="1.6" step="0.02"></label>
+          <label class="slider">볼터치 <input type="range" data-fx="blush" min="0" max="1" step="0.05"></label>
+          <button class="pill" id="fxReset" style="font-size:13px;padding:6px 14px">초기화</button>
+        </div>
+        <input type="file" id="bgInput" accept="image/*" hidden>
+        <div class="fx-status" id="fxStatus"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 본문 영역 고르기 -->
+<div class="modal" id="cropModal">
+  <div class="crop-box">
+    <div class="win-ctrl"><button class="close" id="xCrop" title="닫기" aria-label="닫기">✕</button></div>
+    <h3>본문만 빨간 상자에 넣어 주세요</h3>
+    <div class="crop-stage" id="cropStage">
+      <img id="cropImg" alt="찍은 책 사진">
+      <div class="crop-rect" id="cropRect"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div>
+    </div>
+    <div class="crop-hint" id="cropHint"></div>
+    <div class="row">
+      <button class="pill" id="cropCancel">취소</button>
+      <button class="ocr-btn" id="cropOk">이 영역 글자 가져오기</button>
+    </div>
+  </div>
+</div>
+
+<script src="effects.js"></script>
+<script src="camera.js"></script>
+<script>
+const user = Auth.current();
+// ---------- 저장소 (IndexedDB: 영상 / localStorage: 목록) ----------
+const DB = (() => {
+  let dbp;
+  const open = () => dbp ??= new Promise((res, rej) => {
+    const r = indexedDB.open('reading-rec', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('videos');
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  const tx = async (mode, fn) => { const db = await open();
+    return new Promise((res, rej) => { const t = db.transaction('videos', mode); const q = fn(t.objectStore('videos'));
+      t.oncomplete = () => res(q?.result); t.onerror = () => rej(t.error); }); };
+  return { put: (k, v) => tx('readwrite', s => s.put(v, k)), get: k => tx('readonly', s => s.get(k)),
+           del: k => tx('readwrite', s => s.delete(k)) };
+})();
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(`${user.id}:${k}`)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(`${user.id}:${k}`, JSON.stringify(v)); } catch {} }
+};
+
+let records = store.get('records', []);
+let selectedId = null;
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// ---------- 상단 / 프로필 ----------
+$('logout').onclick = () => Auth.logout();
+$('name').textContent = user.name;
+$('advisor').textContent = user.advisor;
+$('level').textContent = user.level;
+const savedAvatar = store.get('avatar', null);
+if (savedAvatar) $('avatar').innerHTML = `<img src="${savedAvatar}" alt="">`;
+// 앨범에서 고른 사진을 작게 줄여서 저장 (저장 공간 절약)
+function shrinkImage(file, max = 600) {
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = rej; img.src = url;
+  });
+}
+$('avatar').onclick = $('pickAvatar').onclick = () => $('avatarInput').click();
+$('avatarInput').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const data = await shrinkImage(f, 500);
+  $('avatar').innerHTML = `<img src="${data}" alt="">`; store.set('avatar', data);
+  e.target.value = '';
+};
+$('guideBtn').onclick = () => $('guide').classList.toggle('open');
+
+// ---------- 표 ----------
+const MIN_ROWS = 6;
+function render() {
+  const rows = records.map(r => `
+    <tr class="${r.id === selectedId ? 'active' : ''} ${r.feedback ? 'done' : ''}" data-id="${r.id}">
+      <td class="date">${r.date}</td>
+      <td>${esc(r.title)}</td>
+      <td class="check"><button class="chk ${r.done ? 'on' : ''}" aria-label="완료 체크"></button></td>
+      <td class="fb"><i class="dot ${r.feedback ? 'blue' : ''}" title="${r.feedback ? 'Completed' : 'Waiting'}"></i></td>
+    </tr>`);
+  if (!records.length) rows.push(`<tr class="empty"><td colspan="4">아직 녹음이 없어요. 왼쪽 ‘녹음하기’를 눌러보세요.</td></tr>`);
+  while (rows.length < MIN_ROWS) rows.push('<tr><td></td><td></td><td class="check"><button class="chk" disabled aria-label="빈 칸"></button></td><td></td></tr>');
+  $('tbody').innerHTML = rows.join('');
+}
+$('tbody').addEventListener('click', e => {
+  const tr = e.target.closest('tr[data-id]'); if (!tr) return;
+  const r = records.find(x => x.id === tr.dataset.id);
+  if (e.target.classList.contains('chk')) { r.done = !r.done; save(); return; }
+  openFeedback(r.id);
+});
+const save = () => { store.set('records', records); render(); };
+
+// ---------- 결과 패널 ----------
+let currentUrl;
+async function openFeedback(id) {
+  selectedId = id; render();
+  const r = records.find(x => x.id === id);
+  $('app').classList.add('with-feedback');
+  const fb = $('feedback'); fb.hidden = false;
+  fb.innerHTML = `<div class="feedback-card">
+    <h3>결과 <button class="x" id="fbClose" aria-label="닫기">×</button></h3>
+    <div style="font-size:18px">${esc(r.title)} <span style="font-size:14px;color:#4a5470">· ${r.date}</span></div>
+    <video id="fbVideo" controls playsinline></video>
+    ${r.script ? `<div class="script">${esc(r.script)}</div>` : ''}
+    <div style="font-size:15px;letter-spacing:1px">FEEDBACK</div>
+    <div class="fb-text ${r.feedback ? '' : 'wait'}">${r.feedback ? esc(r.feedback) : '선생님이 아직 피드백을 남기지 않았어요.'}</div>
+    <div class="row">
+      <button class="pill" id="fbDown">다운로드</button>
+      <button class="pill red" id="fbDel">삭제</button>
+    </div></div>`;
+  const blob = await DB.get(id);
+  if (currentUrl) URL.revokeObjectURL(currentUrl);
+  currentUrl = null;
+  if (blob) { currentUrl = URL.createObjectURL(blob); $('fbVideo').src = currentUrl; }
+  $('fbClose').onclick = closeFeedback;
+  $('fbDown').onclick = () => { if (!blob) return; const a = document.createElement('a');
+    a.href = currentUrl; a.download = `${r.date}_${r.title}.${blob.type.includes('mp4') ? 'mp4' : 'webm'}`; a.click(); };
+  $('fbDel').onclick = async () => {
+    if (!confirm('이 녹음을 삭제할까요?')) return;
+    records = records.filter(x => x.id !== id); await DB.del(id); closeFeedback(); save(); };
+}
+function closeFeedback() { selectedId = null; $('app').classList.remove('with-feedback'); $('feedback').hidden = true; $('feedback').innerHTML = ''; render(); }
+
+// ---------- 녹음 ----------
+let stream, recorder, chunks = [], lastBlob, tick, scrollRaf, startAt;
+$('openRec').onclick = async () => {
+  $('modal').classList.add('open');
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 }, audio: true });
+    $('preview').srcObject = stream;
+    FX.start($('preview'), $('stage'), showFxStatus);
+  } catch (err) { alert('카메라/마이크 권한이 필요해요: ' + err.message); }
+};
+$('closeRec').onclick = () => { stopAll(); resetModal(); $('modal').classList.remove('open', 'max'); $('maxRec').textContent = '⤢'; };
+$('xRec').onclick = () => $('closeRec').click();
+$('maxRec').onclick = () => {
+  const on = $('modal').classList.toggle('max');
+  $('maxRec').textContent = on ? '⤡' : '⤢'; $('maxRec').title = on ? '작게 보기' : '크게 보기';
+};
+
+// ---------- 효과 패널 (배경 / 머리띠 / 뽀샵) ----------
+Object.assign(FX.settings, store.get('fx', {}));
+if (FX.settings.bg === 'custom') FX.settings.bg = 'none';
+const saveFx = () => { const { bg, band, smooth, bright, glow, blush, hair } = FX.settings; store.set('fx', { bg: bg === 'custom' ? 'none' : bg, band, smooth, bright, glow, blush, hair }); };
+function showFxStatus(s) {
+  $('fxStatus').textContent = { loading: '배경·머리띠 기능 불러오는 중… (처음 한 번은 조금 걸려요)', ready: '',
+    failed: '배경·머리띠 기능을 불러오지 못했어요. 인터넷 연결을 확인해 주세요. (뽀샵은 사용 가능)' }[s] || '';
+}
+function renderOptions() {
+  const bgOpts = [...EFFECTS.backgrounds.filter(b => b.id !== 'custom'), { id: 'custom', name: '내 사진', type: 'custom' }];
+  $('bgGrid').innerHTML = bgOpts.map(b => {
+    const style = b.type === 'scene' ? `background-image:url(&quot;${b.url}&quot;)` : b.type === 'color' ? `background:${b.color}`
+      : b.type === 'custom' && customBg ? `background-image:url(&quot;${customBg.src}&quot;)` : '';
+    const icon = b.type === 'none' ? '🙂' : b.type === 'custom' && !customBg ? '🖼' : '';
+    return `<button class="opt ${FX.settings.bg === b.id ? 'on' : ''}" data-bg="${b.id}"><div class="thumb" style="${style}">${icon}</div>${b.name}</button>`;
+  }).join('');
+  $('bandGrid').innerHTML = EFFECTS.headbands.map(h =>
+    `<button class="opt ${FX.settings.band === h.id ? 'on' : ''}" data-band="${h.id}"><div class="thumb" style="${h.url ? `background:#eef1f8 url(&quot;${h.url}&quot;) center/contain no-repeat` : ''}">${h.url ? '' : '🚫'}</div>${h.name}</button>`).join('');
+  document.querySelectorAll('[data-fx]').forEach(i => i.value = FX.settings[i.dataset.fx]);
+}
+let customBg = null;
+$('bgGrid').onclick = e => {
+  const b = e.target.closest('[data-bg]'); if (!b) return;
+  if (b.dataset.bg === 'custom') { $('bgInput').click(); return; }
+  FX.settings.bg = b.dataset.bg; saveFx(); renderOptions();
+};
+$('bgInput').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const img = new Image(); img.src = await shrinkImage(f, 1280);
+  await img.decode();
+  customBg = img;
+  const opt = { id: 'custom', name: '내 사진', type: 'scene', url: img.src, img };
+  const list = EFFECTS.backgrounds, i = list.findIndex(x => x.id === 'custom');
+  i >= 0 ? list.splice(i, 1, opt) : list.push(opt);
+  FX.settings.bg = 'custom'; renderOptions(); e.target.value = '';
+};
+$('bandGrid').onclick = e => { const b = e.target.closest('[data-band]'); if (!b) return; FX.settings.band = b.dataset.band; saveFx(); renderOptions(); };
+document.querySelectorAll('[data-fx]').forEach(i => i.oninput = () => { FX.settings[i.dataset.fx] = +i.value; saveFx(); });
+$('fxReset').onclick = () => { const { bg, band, hair } = FX.settings; Object.assign(FX.settings, FX.DEFAULTS, { bg, band, hair }); saveFx(); renderOptions(); };
+document.querySelectorAll('.tabs button').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === t));
+  document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== t.dataset.tab);
+});
+renderOptions();
+
+// ---------- 책 사진 → 글자 가져오기 (OCR) ----------
+let tesseractP;
+const loadTesseract = () => tesseractP ??= new Promise((res, rej) => {
+  const s = document.createElement('script');
+  s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+  s.onload = () => res(window.Tesseract); s.onerror = () => { tesseractP = null; rej(new Error('OCR 라이브러리 로드 실패')); };
+  document.head.appendChild(s);
+});
+// 본문 줄만 고르기: 글자 비율·인식 신뢰도·글자 크기로 그림 속 잡글자/쪽번호/제목을 걸러요
+function cleanLine(t) {
+  return t.replace(/[\r\n]+/g, ' ').replace(/^[^A-Za-z"'“‘(]+/, '').replace(/[^A-Za-z0-9.!?,;:'"’”)\s]+$/, '').replace(/\s+/g, ' ').trim();
+}
+function goodLines(lines) {
+  const ok = (lines || []).map(l => ({ ...l, clean: cleanLine(l.text) })).filter(l => {
+    const t = l.clean, letters = (t.match(/[A-Za-z]/g) || []).length;
+    return letters >= 2 && letters / Math.max(1, t.replace(/\s/g, '').length) >= 0.6 && l.confidence >= 50;
+  });
+  if (ok.length < 3) return ok;
+  const hs = ok.map(l => l.bbox.y1 - l.bbox.y0).sort((a, b) => a - b), med = hs[hs.length >> 1];
+  return ok.filter(l => { const h = l.bbox.y1 - l.bbox.y0; return h > med * 0.6 && h < med * 1.6; });
+}
+// 한 줄씩 아래로 적기 (책에서 문단 사이가 떨어져 있으면 빈 줄 하나)
+function linesToScript(lines) {
+  const ls = goodLines(lines).sort((a, b) => a.bbox.y0 - b.bbox.y0);
+  if (!ls.length) return '';
+  const hs = ls.map(l => l.bbox.y1 - l.bbox.y0).sort((a, b) => a - b), med = hs[hs.length >> 1];
+  let out = ls[0].clean;
+  for (let i = 1; i < ls.length; i++) {
+    const gap = ls[i].bbox.y0 - ls[i - 1].bbox.y1;
+    out += (gap > med * 0.9 ? '\n\n' : '\n') + ls[i].clean;
+  }
+  return out;
+}
+// 이미지를 OCR하기 좋게: 크기 맞추기 + 흑백 + 대비 올리기 (노란 형광펜도 하얗게)
+function prepCanvas(img, sx, sy, sw, sh, targetW) {
+  const k = Math.min(3, Math.max(0.3, targetW / sw)), c = document.createElement('canvas');
+  c.width = Math.round(sw * k); c.height = Math.round(sh * k);
+  const g = c.getContext('2d'); g.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  const d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+  for (let i = 0; i < p.length; i += 4) {
+    const y = Math.min(p[i], p[i + 1], p[i + 2]) * 0.3 + (0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]) * 0.7;
+    const v = Math.max(0, Math.min(255, (y - 128) * 1.5 + 150));
+    p[i] = p[i + 1] = p[i + 2] = v;
+  }
+  g.putImageData(d, 0, 0);
+  return c;
+}
+
+const crop = { box: { x: .08, y: .08, w: .84, h: .84 }, touched: false, mode: null, start: null, off: null, orig: null };
+const clamp01 = v => Math.max(0, Math.min(1, v));
+function drawCrop() {
+  const b = crop.box, r = $('cropRect').style;
+  r.left = b.x * 100 + '%'; r.top = b.y * 100 + '%'; r.width = b.w * 100 + '%'; r.height = b.h * 100 + '%';
+}
+function relPos(e) {
+  const r = $('cropImg').getBoundingClientRect();
+  return { x: clamp01((e.clientX - r.left) / r.width), y: clamp01((e.clientY - r.top) / r.height) };
+}
+$('cropStage').addEventListener('pointerdown', e => {
+  const p = relPos(e), b = crop.box, h = e.target.dataset.h;
+  crop.touched = true; crop.orig = { ...b };
+  if (h) crop.mode = h;
+  else if (p.x > b.x && p.x < b.x + b.w && p.y > b.y && p.y < b.y + b.h) { crop.mode = 'move'; crop.off = { x: p.x - b.x, y: p.y - b.y }; }
+  else { crop.mode = 'draw'; crop.start = p; crop.box = { x: p.x, y: p.y, w: 0, h: 0 }; }
+  $('cropStage').setPointerCapture(e.pointerId); drawCrop();
+});
+$('cropStage').addEventListener('pointermove', e => {
+  if (!crop.mode) return;
+  const p = relPos(e), o = crop.orig;
+  if (crop.mode === 'draw') {
+    crop.box = { x: Math.min(p.x, crop.start.x), y: Math.min(p.y, crop.start.y), w: Math.abs(p.x - crop.start.x), h: Math.abs(p.y - crop.start.y) };
+  } else if (crop.mode === 'move') {
+    crop.box.x = Math.max(0, Math.min(1 - o.w, p.x - crop.off.x)); crop.box.y = Math.max(0, Math.min(1 - o.h, p.y - crop.off.y));
+  } else {
+    let x0 = o.x, y0 = o.y, x1 = o.x + o.w, y1 = o.y + o.h;
+    if (crop.mode.includes('w')) x0 = p.x; else x1 = p.x;
+    if (crop.mode.includes('n')) y0 = p.y; else y1 = p.y;
+    crop.box = { x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0) };
+  }
+  drawCrop();
+});
+['pointerup', 'pointercancel'].forEach(t => $('cropStage').addEventListener(t, () => { crop.mode = null; }));
+
+async function openCrop(src) {
+  const img = $('cropImg'); img.src = src; await img.decode();
+  crop.box = { x: .08, y: .08, w: .84, h: .84 }; crop.touched = false; drawCrop();
+  $('cropModal').classList.add('open'); $('cropOk').disabled = false;
+  const hint = $('cropHint'); hint.textContent = '본문 위치를 자동으로 찾는 중… (직접 상자를 그려도 돼요)';
+  try {
+    const T = await loadTesseract();
+    const W = img.naturalWidth, H = img.naturalHeight, c = prepCanvas(img, 0, 0, W, H, Math.min(1600, W)), k = c.width / W;
+    const { data } = await T.recognize(c, 'eng');
+    if (img.src !== src) return;                      // 그 사이 다른 사진으로 바뀜
+    const good = goodLines(data.lines);
+    if (good.length && !crop.touched) {
+      const x0 = Math.min(...good.map(l => l.bbox.x0)) / k, y0 = Math.min(...good.map(l => l.bbox.y0)) / k;
+      const x1 = Math.max(...good.map(l => l.bbox.x1)) / k, y1 = Math.max(...good.map(l => l.bbox.y1)) / k;
+      const px = W * 0.02, py = H * 0.02;
+      crop.box = { x: clamp01((x0 - px) / W), y: clamp01((y0 - py) / H), w: 0, h: 0 };
+      crop.box.w = clamp01((x1 + px) / W) - crop.box.x; crop.box.h = clamp01((y1 + py) / H) - crop.box.y;
+      drawCrop();
+    }
+    hint.textContent = good.length ? '빨간 상자가 본문에 딱 맞는지 확인하고, 필요하면 모서리를 끌어 조절해 주세요.'
+                                   : '본문을 찾지 못했어요. 본문 부분을 손가락/마우스로 끌어 상자를 그려 주세요.';
+  } catch (err) { hint.textContent = '본문 부분을 끌어서 빨간 상자를 그려 주세요.'; }
+}
+$('cropCancel').onclick = $('xCrop').onclick = () => $('cropModal').classList.remove('open');
+$('cropOk').onclick = async () => {
+  const img = $('cropImg'), b = crop.box, W = img.naturalWidth, H = img.naturalHeight;
+  if (b.w < 0.03 || b.h < 0.03) { $('cropHint').textContent = '상자가 너무 작아요. 본문 전체를 감싸 주세요.'; return; }
+  const st = $('ocrStatus'); $('cropOk').disabled = true;
+  try {
+    $('cropHint').textContent = '글자 읽는 중…';
+    const T = await loadTesseract();
+    const c = prepCanvas(img, b.x * W, b.y * H, b.w * W, b.h * H, 1600);
+    const { data } = await T.recognize(c, 'eng', {
+      logger: m => { if (m.status === 'recognizing text') $('cropHint').textContent = `글자 읽는 중… ${Math.round(m.progress * 100)}%`; },
+    });
+    const text = linesToScript(data.lines);
+    if (!text) { $('cropHint').textContent = '글자를 찾지 못했어요. 밝은 곳에서 책을 정면으로 다시 찍어 주세요.'; return; }
+    const ta = $('scriptInput');
+    ta.value = ta.value.trim() ? `${ta.value.trim()}\n\n${text}` : text;
+    $('cropModal').classList.remove('open');
+    st.textContent = '✓ 본문을 한 줄씩 가져왔어요. 틀린 글자는 직접 고쳐 주세요.';
+  } catch (err) { $('cropHint').textContent = '읽기에 실패했어요: ' + err.message; }
+  finally { $('cropOk').disabled = false; }
+};
+
+$('ocrFile').onclick = () => $('ocrInput').click();
+$('ocrInput').onchange = e => { const f = e.target.files[0]; if (f) openCrop(URL.createObjectURL(f)); e.target.value = ''; };
+$('ocrCam').onclick = () => {
+  const v = $('preview');
+  if (!stream || !v.videoWidth) { $('ocrStatus').textContent = '카메라가 켜진 뒤에 눌러 주세요.'; return; }
+  const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+  c.getContext('2d').drawImage(v, 0, 0);   // 원본 방향(좌우 반전 없음)으로 찍어야 글자를 읽을 수 있어요
+  openCrop(c.toDataURL('image/jpeg', 0.92));
+};
+
+$('recBtn').onclick = () => {
+  if (recorder?.state === 'recording') { recorder.stop(); return; }
+  if (!stream) return;
+  chunks = [];
+  const mime = ['video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
+  recorder = new MediaRecorder(FX.outputStream(stream), mime ? { mimeType: mime } : undefined);
+  recorder.ondataavailable = e => e.data.size && chunks.push(e.data);
+  recorder.onstop = () => {
+    lastBlob = new Blob(chunks, { type: recorder.mimeType });
+    clearInterval(tick); cancelAnimationFrame(scrollRaf);
+    $('timer').classList.remove('on');
+    $('recBtn').textContent = '● 다시 녹화'; $('saveBtn').disabled = false;
+  };
+  recorder.start();
+  const p = $('prompter'); p.textContent = $('scriptInput').value || '(대본 없음)';
+  p.style.display = 'block'; $('scriptInput').style.display = 'none'; p.scrollTop = 0;
+  const step = () => { p.scrollTop += $('speed').value / 60; scrollRaf = requestAnimationFrame(step); };
+  scrollRaf = requestAnimationFrame(step);
+  startAt = Date.now(); $('timer').classList.add('on');
+  tick = setInterval(() => { const s = Math.floor((Date.now() - startAt) / 1000);
+    $('timer').textContent = `${String(s / 60 | 0).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }, 250);
+  $('recBtn').textContent = '■ 정지'; $('saveBtn').disabled = true;
+};
+
+$('saveBtn').onclick = async () => {
+  if (!lastBlob) return;
+  const id = `${user.id}-${Date.now().toString(36)}`;
+  const d = new Date();
+  await DB.put(id, lastBlob);
+  records.unshift({ id, date: `${d.getMonth()+1}. ${String(d.getDate()).padStart(2,'0')}. ${String(d.getFullYear()).slice(2)}`,
+    title: $('titleInput').value.trim() || 'Untitled', script: $('scriptInput').value.trim(), done: true, feedback: '' });
+  save(); $('closeRec').click();
+};
+
+function stopAll() {
+  if (recorder?.state === 'recording') recorder.stop();
+  stream?.getTracks().forEach(t => t.stop()); stream = null;
+  FX.stop();
+  clearInterval(tick); cancelAnimationFrame(scrollRaf);
+}
+function resetModal() {
+  lastBlob = null; $('saveBtn').disabled = true; $('recBtn').textContent = '● 녹화';
+  $('timer').textContent = '00:00'; $('timer').classList.remove('on');
+  $('prompter').style.display = 'none'; $('scriptInput').style.display = '';
+  $('titleInput').value = ''; $('scriptInput').value = ''; $('ocrStatus').textContent = '';
+}
+
+render();
+</script>
+</body>
+</html>
