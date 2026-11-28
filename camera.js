@@ -12,7 +12,7 @@ const FX = (() => {
 
   const DEFAULTS = { bg: 'none', band: 'none', smooth: 0.35, bright: 1.05, glow: 1.1, blush: 0.3, hair: 0.6 };
   const settings = { ...DEFAULTS };
-  let video, canvas, ctx, pcanvas, pctx, mcanvas, mctx, maskData;
+  let video, canvas, ctx, pcanvas, pctx, mcanvas, mctx, maskData, fcanvas, fctx, hasMask = false;
   let segmenter = null, landmarker = null, mlState = 'idle', onStatus = () => {};
   let running = false, raf = 0, lastTs = 0, frameNo = 0, invertMask = false;
   let head = null, lostFrames = 0;
@@ -43,12 +43,15 @@ const FX = (() => {
   function sizeCanvases() {
     const vw = video.videoWidth || 640, vh = video.videoHeight || 480, k = Math.min(1, 960 / vw);
     const W = Math.round(vw * k), H = Math.round(vh * k);
-    if (canvas.width !== W || canvas.height !== H) { canvas.width = pcanvas.width = W; canvas.height = pcanvas.height = H; }
+    // 캔버스마다 따로 확인해요. (예전엔 화면 캔버스만 봐서, 녹화 창을 닫았다 다시 열면
+    //  새로 만든 작업 캔버스가 기본 크기(300×150)로 남아 사람이 잘려 안 보였어요)
+    for (const c of [canvas, pcanvas, fcanvas]) if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
   }
 
   function updateMask(mask) {
     const w = mask.width, h = mask.height, d = mask.getAsFloat32Array();
     if (mcanvas.width !== w || mcanvas.height !== h) { mcanvas.width = w; mcanvas.height = h; maskData = null; prevMask = null; }
+    hasMask = true;
     if (!maskData) { maskData = mctx.createImageData(w, h); maskData.data.fill(255); }
     if (!prevMask) prevMask = new Float32Array(w * h);
     if (segKind === 'multiclass') invertMask = true; // 0번 채널 = 배경 → 사람 = 1 - 배경
@@ -59,12 +62,16 @@ const FX = (() => {
       if (Math.abs(edge - center) > 0.3) invertMask = edge > center;
     }
     // 머리카락 살리기: 값이 클수록 경계 기준을 낮춰 머리카락·잔머리를 더 남겨요
-    const lo = 0.5 - 0.4 * settings.hair, hi = lo + 0.3, span = hi - lo;
+    // (너무 낮으면 움직일 때 흐릿한 부분에 진짜 배경이 비쳐 보여서 기준을 조금 높였어요)
+    const hair = Number.isFinite(+settings.hair) ? +settings.hair : DEFAULTS.hair;
+    const lo = 0.58 - 0.35 * hair, hi = lo + 0.22, span = hi - lo;
     const px = maskData.data;
     for (let i = 0; i < d.length; i++) {
       let p = invertMask ? 1 - d[i] : d[i];
       p = (p - lo) / span; p = p < 0 ? 0 : p > 1 ? 1 : p * p * (3 - 2 * p);   // 부드러운 경계
-      p = prevMask[i] * 0.35 + p * 0.65;                                        // 프레임 사이 깜빡임 줄이기
+      // 깜빡임 줄이기: 사람 영역이 '생길 때'만 살짝 부드럽게, '없어질 때'는 바로 따라가요
+      // (예전에는 둘 다 늦게 따라가서 손을 흔들면 지나간 자리에 진짜 배경이 잔상처럼 남았어요)
+      if (p > prevMask[i]) p = prevMask[i] * 0.2 + p * 0.8;
       prevMask[i] = p;
       px[i * 4 + 3] = p * 255;
     }
@@ -87,14 +94,19 @@ const FX = (() => {
     const runSeg = mlState === 'ready' && (useSeg || hasBand);               // 머리띠도 머리 윤곽을 알아야 해요
     const useFace = mlState === 'ready' && (hasBand || settings.blush > 0);
 
+    // 지금 프레임을 한 장 찍어 두고, 인물 분리·얼굴 찾기·화면 그리기에 모두 같은 장면을 써요.
+    // (분리하는 사이 카메라가 다음 장면으로 넘어가면 움직이는 손·몸 가장자리가 어긋나서 진짜 배경이 보였어요)
+    fctx.drawImage(video, 0, 0, W, H);
+    const frame = fcanvas;
+
     let lm = null;
     if (useFace) {
-      const r = landmarker.detectForVideo(video, ts);
+      const r = landmarker.detectForVideo(frame, ts);
       const f = r.faceLandmarks && r.faceLandmarks[0];
       if (f) lm = f.map(p => ({ x: (1 - p.x) * W, y: p.y * H })); // 거울 모드 좌표
     }
     if (runSeg) {
-      const r = segmenter.segmentForVideo(video, ts);
+      const r = segmenter.segmentForVideo(frame, ts);
       if (r.confidenceMasks && r.confidenceMasks[0]) updateMask(r.confidenceMasks[0]);
       r.close && r.close();
     }
@@ -104,12 +116,12 @@ const FX = (() => {
     pctx.clearRect(0, 0, W, H);
     pctx.translate(W, 0); pctx.scale(-1, 1);
     pctx.filter = `brightness(${settings.bright}) contrast(1.03) saturate(${settings.glow})`;
-    pctx.drawImage(video, 0, 0, W, H);
+    pctx.drawImage(frame, 0, 0, W, H);
     if (settings.smooth > 0) {
       pctx.globalCompositeOperation = 'lighten';
       pctx.globalAlpha = settings.smooth;
       pctx.filter = `blur(${Math.max(2, Math.round(W / 150))}px) brightness(${settings.bright * 1.04}) saturate(${settings.glow})`;
-      pctx.drawImage(video, 0, 0, W, H);
+      pctx.drawImage(frame, 0, 0, W, H);
     }
     pctx.restore();
 
@@ -123,8 +135,9 @@ const FX = (() => {
       }
     }
 
-    // 배경 자르기
-    if (useSeg) {
+    // 배경 자르기 (인물 윤곽을 아직 못 받았으면 자르지 않아요 → 사람이 통째로 사라지는 일 방지)
+    const cut = useSeg && hasMask;
+    if (cut) {
       pctx.save();
       pctx.globalCompositeOperation = 'destination-in';
       pctx.filter = `blur(${Math.max(1, W / 640)}px)`;
@@ -135,7 +148,7 @@ const FX = (() => {
 
     // 2) 최종 화면
     ctx.clearRect(0, 0, W, H);
-    if (useSeg) {
+    if (cut) {
       if (bg.type === 'color') { ctx.fillStyle = bg.color; ctx.fillRect(0, 0, W, H); }
       else if (bg.img.complete) drawCover(bg.img, W, H);
     }
@@ -228,11 +241,21 @@ const FX = (() => {
       video = v; canvas = c; ctx = c.getContext('2d');
       pcanvas = document.createElement('canvas'); pctx = pcanvas.getContext('2d');
       mcanvas = document.createElement('canvas'); mctx = mcanvas.getContext('2d', { willReadFrequently: true });
+      fcanvas = document.createElement('canvas'); fctx = fcanvas.getContext('2d');
+      hasMask = false; prevMask = null; maskData = null;
       onStatus = statusCb || onStatus; onStatus(mlState);
       running = true; cancelAnimationFrame(raf); loop();
       loadML();
     },
     stop() { running = false; cancelAnimationFrame(raf); head = null; },
+    // 초기화: 인물 윤곽·머리띠 위치를 비우고 캔버스 크기를 다시 맞춰요. 모델을 못 불러왔으면 다시 시도해요.
+    reset() {
+      head = null; lostFrames = 0; prevMask = null; maskData = null; hasMask = false; frameNo = 0;
+      if (pcanvas) { pcanvas.width = pcanvas.height = 0; }
+      if (fcanvas) { fcanvas.width = fcanvas.height = 0; }
+      if (mcanvas) { mcanvas.width = mcanvas.height = 0; }
+      if (mlState === 'failed') { mlState = 'idle'; loadML(); }
+    },
     outputStream(audioStream, fps = 30) {
       const s = canvas.captureStream(fps);
       audioStream.getAudioTracks().forEach(t => s.addTrack(t));

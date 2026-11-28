@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ink &amp; Voice 낭독 녹음</title>
-<script src="auth.js"></script>
-<script>if (!Auth.current()) location.replace('login.html');</script>
+<script src="auth.js?v=20261128c"></script>
+<script>{ const a = Auth.current(); if (!a) location.replace('login.html'); else if (a.role === 'teacher') location.replace('teacher.html'); }</script>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -19,8 +19,11 @@
   .topbar { display: flex; justify-content: space-between; align-items: flex-end; padding: 24px 40px 0; }
   .logo { font-size: 56px; margin: 0; font-weight: 400; letter-spacing: -1px; }
   .logo .ink { color: var(--yellow); } .logo .amp { color: #3b3b3b; } .logo .voice { color: var(--indigo); }
+  a.brand { text-decoration: none; color: inherit; cursor: pointer; }
+  a.brand:hover .brand-logo { transform: scale(1.04); }
+  .brand-logo { transition: transform .15s; }
   .brand { display: flex; align-items: center; gap: 18px; }
-  .brand-logo { height: 76px; width: auto; background: #fff; border-radius: 18px; padding: 6px 8px; }
+  .brand-logo { height: 76px; width: auto;  }
   @media (max-width: 640px) { .brand { gap: 10px; } .brand-logo { height: 52px; border-radius: 12px; } }
   .logout { background: none; border: 0; font-size: 22px; letter-spacing: 1px; cursor: pointer; color: var(--ink); align-self: flex-start; }
   .logout:hover { text-decoration: underline; }
@@ -41,9 +44,11 @@
   .pick-btn { border: 0; border-top: 4px solid var(--yellow); background: var(--indigo); color: #fff; padding: 10px 6px;
     font-size: 14px; letter-spacing: 1px; cursor: pointer; }
   .pick-btn:hover { filter: brightness(1.15); }
-  .info { padding: 20px 16px; font-size: 13px; line-height: 1.9; }
-  .info b { font-weight: 600; font-size: 12px; letter-spacing: 1px; }
-  .info .name { font-size: 20px; font-weight: 700; letter-spacing: 1px; margin: 4px 0 8px; line-height: 1.3; }
+  .info { padding: 24px 16px; display: flex; flex-direction: column; justify-content: center; gap: 6px; min-width: 0; }
+  .info .name { font-size: 34px; font-weight: 700; letter-spacing: .5px; line-height: 1.15; overflow-wrap: anywhere; }
+  .info .name-ko { font-size: 16px; color: #4a5470; }
+  .info .school { font-size: 15px; margin-top: 10px; padding-top: 10px; border-top: 3px dashed #b9bfd6; }
+  .info .level { font-size: 12px; color: #4a5470; line-height: 1.6; margin-top: 4px; }
 
   /* 왼쪽: 녹음하기 */
   .btn-rec { width: 100%; aspect-ratio: 2 / 1; background: var(--yellow); border: 12px solid var(--indigo); border-radius: 44px;
@@ -116,7 +121,7 @@
   .modal.max { padding: 0; }
   .modal.max .modal-box { width: 100vw; height: 100vh; max-height: none; border-radius: 0; grid-template-columns: 1.5fr 1fr; }
   .modal.max #stage { aspect-ratio: auto; height: calc(100vh - 190px); object-fit: contain; }
-  .modal.max .prompter, .modal.max textarea#scriptInput { height: 34vh; font-size: 28px; }
+  .modal.max .prompter, .modal.max textarea#scriptInput { font-size: 32px; }
   .modal #preview { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
   #stage { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 26px; background: #000; border: 8px solid var(--ink); display: block; }
 
@@ -151,11 +156,27 @@
   .crop-rect i[data-h=sw] { left: -11px; bottom: -11px; cursor: nesw-resize; } .crop-rect i[data-h=se] { right: -11px; bottom: -11px; cursor: nwse-resize; }
   .crop-hint { font-size: 14px; color: #24304a; text-align: center; }
   .modal input[type=text], .modal textarea { width: 100%; border: 4px solid var(--ink); border-radius: 18px; padding: 12px 16px; font: inherit; font-size: 16px; background: var(--panel); }
-  .modal textarea { height: 230px; resize: vertical; }
-  .prompter { height: 230px; overflow: hidden; border-radius: 18px; background: var(--indigo); color: #fff; padding: 16px 20px;
-    font-size: 24px; line-height: 1.7; white-space: pre-wrap; display: none; border: 4px solid var(--ink); }
+  /* 대본: 오른쪽 칸을 대부분 차지하고 글자는 크게 */
+  .modal-col.script-col #scriptInput, .modal-col.script-col .prompter { flex: 1 1 auto; min-height: 380px; }
+  .modal textarea#scriptInput { height: auto; resize: vertical; font-size: 20px; line-height: 1.7; }
+  .prompter { height: auto; overflow: hidden; border-radius: 18px; background: var(--indigo); color: #fff; padding: 16px 20px;
+    font-size: 28px; line-height: 1.7; white-space: pre-wrap; display: none; border: 4px solid var(--ink); }
+  .fx-toggle { align-self: flex-start; border: 4px solid var(--indigo); background: var(--yellow); border-radius: 999px; padding: 8px 18px;
+    font-size: 15px; cursor: pointer; }
+  .fx-toggle[aria-expanded=true] { background: var(--indigo); color: #fff; border-color: var(--yellow); }
+  .fx-toggle .caret { display: inline-block; transition: transform .15s; }
+  .fx-toggle[aria-expanded=true] .caret { transform: rotate(180deg); }
   .timer { font-variant-numeric: tabular-nums; font-size: 26px; color: var(--ink); letter-spacing: 2px; }
   .timer.on { color: var(--red); }
+  .cam-help { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; font-size: 14px; color: var(--ink); }
+  .cam-help .pill { font-size: 14px; padding: 6px 14px; border-width: 3px; }
+  .cam-msg { font-size: 13px; color: #1f6b3a; }
+  .cam-hint { font-size: 13px; color: #24304a; }
+  .mic { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); }
+  .mic-bar { width: 70px; height: 8px; border-radius: 4px; background: rgba(0,0,0,.15); overflow: hidden; }
+  .mic-bar i { display: block; height: 100%; width: 0; background: #3cb371; transition: width .08s linear; }
+  .mic-bar i.loud { background: #e0a020; }
+  .mic-msg { font-size: 12px; color: var(--red); min-height: 1em; }
   .speed { font-size: 14px; display: flex; align-items: center; gap: 10px; }
   .speed input { flex: 1; accent-color: var(--indigo); }
   .rec-btn { background: var(--red); color: #fff; border: 4px solid var(--ink); border-radius: 999px; padding: 10px 22px; cursor: pointer; font-size: 16px; }
@@ -177,10 +198,10 @@
 </head>
 <body>
 <header class="topbar">
-  <div class="brand">
+  <a class="brand" href="login.html" title="메인 화면으로">
     <img class="brand-logo" src="logo-knowhow.png" alt="KNOWHOW NEWYORK">
     <h1 class="logo"><span class="ink">Ink</span> <span class="amp">&amp;</span> <span class="voice">voice</span></h1>
-  </div>
+  </a>
   <button class="logout" id="logout">LOG-OUT</button>
 </header>
 
@@ -196,10 +217,10 @@
       </div>
       <input type="file" id="avatarInput" accept="image/*" hidden>
       <div class="info">
-        <b>INFO</b>
         <div class="name" id="name"></div>
-        Advisor: <span id="advisor"></span><br>
-        Speaking Grade:<br><span id="level"></span>
+        <div class="name-ko" id="nameKo"></div>
+        <div class="school" id="school"></div>
+        <div class="level" id="levelBox" hidden>Speaking Grade<br><span id="level"></span></div>
       </div>
     </div>
     <button class="btn-rec" id="openRec">녹음하기<small>RECORD</small></button>
@@ -243,27 +264,24 @@
       <video id="preview" autoplay muted playsinline></video>
       <canvas id="stage" width="640" height="480"></canvas>
       <div class="row" style="justify-content:space-between;align-items:center">
-        <span class="timer" id="timer">00:00</span>
+        <div>
+          <span class="timer" id="timer">00:00</span>
+          <div class="mic" id="micBox" title="마이크"><span>🎤</span><span class="mic-bar"><i id="micLevel"></i></span></div>
+          <div class="mic-msg" id="micMsg"></div>
+        </div>
         <div class="row">
           <button class="rec-btn" id="recBtn">● 녹화</button>
           <button class="pill" id="saveBtn" disabled>저장</button>
           <button class="pill" id="closeRec">닫기</button>
         </div>
       </div>
-    </div>
-    <div class="modal-col">
-      <input type="text" id="titleInput" placeholder="Title (예: The Life Cycle of a Frog)">
-      <div class="ocr-row">
-        <button class="ocr-btn" id="ocrFile">📷 책 사진으로 대본 가져오기</button>
-        <button class="ocr-btn" id="ocrCam" title="책을 카메라에 비추고 누르세요">🎥 지금 카메라로 찍기</button>
-        <input type="file" id="ocrInput" accept="image/*" capture="environment" hidden>
-        <span class="ocr-status" id="ocrStatus"></span>
+      <div class="cam-help">
+        <button class="pill" id="camReset" title="처음부터 다시 읽거나, 화면에 내 모습이 안 보일 때 눌러요">🔄 초기화</button>
+        <span class="cam-hint">다시 읽고 싶거나 내 모습이 안 보이면 눌러요</span>
+        <span class="cam-msg" id="camMsg" role="status"></span>
       </div>
-      <textarea id="scriptInput" placeholder="여기에 읽을 영어 대본을 붙여넣거나, 위 버튼으로 책 사진을 찍으면 글자를 자동으로 가져와요."></textarea>
-      <div class="prompter" id="prompter"></div>
-      <label class="speed">대본 속도 <input type="range" id="speed" min="0" max="60" value="20"></label>
-
-      <div class="fx">
+      <button class="fx-toggle" id="fxToggle" aria-expanded="false" aria-controls="fxPanel">🎨 영상 꾸미기 <span class="caret">▾</span></button>
+      <div class="fx" id="fxPanel" hidden>
         <div class="tabs">
           <button data-tab="bg" class="on">배경</button>
           <button data-tab="band">머리띠</button>
@@ -279,11 +297,23 @@
           <label class="slider">밝기 <input type="range" data-fx="bright" min="0.85" max="1.35" step="0.01"></label>
           <label class="slider">화사함 <input type="range" data-fx="glow" min="0.8" max="1.6" step="0.02"></label>
           <label class="slider">볼터치 <input type="range" data-fx="blush" min="0" max="1" step="0.05"></label>
-          <button class="pill" id="fxReset" style="font-size:13px;padding:6px 14px">초기화</button>
+          <button class="pill" id="fxReset" style="font-size:13px;padding:6px 14px">뽀샵 기본값으로</button>
         </div>
         <input type="file" id="bgInput" accept="image/*" hidden>
         <div class="fx-status" id="fxStatus"></div>
       </div>
+    </div>
+    <div class="modal-col script-col">
+      <input type="text" id="titleInput" placeholder="Title (예: The Life Cycle of a Frog)">
+      <div class="ocr-row">
+        <button class="ocr-btn" id="ocrFile">📷 책 사진으로 대본 가져오기</button>
+        <button class="ocr-btn" id="ocrCam" title="책을 카메라에 비추고 누르세요">🎥 지금 카메라로 찍기</button>
+        <input type="file" id="ocrInput" accept="image/*" capture="environment" hidden>
+        <span class="ocr-status" id="ocrStatus"></span>
+      </div>
+      <textarea id="scriptInput" placeholder="여기에 읽을 영어 대본을 붙여넣거나, 위 버튼으로 책 사진을 찍으면 글자를 자동으로 가져와요."></textarea>
+      <div class="prompter" id="prompter"></div>
+      <label class="speed">대본 속도 <input type="range" id="speed" min="0" max="60" value="20"></label>
     </div>
   </div>
 </div>
@@ -305,8 +335,9 @@
   </div>
 </div>
 
-<script src="effects.js"></script>
-<script src="camera.js"></script>
+<script src="effects.js?v=20261128c"></script>
+<script src="camera.js?v=20261128c"></script>
+<script src="ocr.js?v=20261128c"></script>
 <script>
 const user = Auth.current();
 // ---------- 저장소 (IndexedDB: 영상 / localStorage: 목록) ----------
@@ -336,8 +367,10 @@ const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','
 // ---------- 상단 / 프로필 ----------
 $('logout').onclick = () => Auth.logout();
 $('name').textContent = user.name;
-$('advisor').textContent = user.advisor;
-$('level').textContent = user.level;
+$('nameKo').textContent = user.nameKo || '';
+$('school').textContent = Auth.gradeText(user);
+// Speaking Grade는 선생님이 정해 줬을 때만 보여요
+if (user.level) { $('level').textContent = user.level; $('levelBox').hidden = false; }
 const savedAvatar = store.get('avatar', null);
 if (savedAvatar) $('avatar').innerHTML = `<img src="${savedAvatar}" alt="">`;
 // 앨범에서 고른 사진을 작게 줄여서 저장 (저장 공간 절약)
@@ -383,6 +416,12 @@ $('tbody').addEventListener('click', e => {
   openFeedback(r.id);
 });
 const save = () => { store.set('records', records); render(); };
+// 같은 브라우저에서 선생님이 피드백을 저장하면 바로 반영돼요
+window.addEventListener('storage', e => {
+  if (e.key !== `${user.id}:records`) return;
+  records = store.get('records', []);
+  if (selectedId && records.some(r => r.id === selectedId)) openFeedback(selectedId); else closeFeedback();
+});
 
 // ---------- 결과 패널 ----------
 let currentUrl;
@@ -398,6 +437,7 @@ async function openFeedback(id) {
     ${r.script ? `<div class="script">${esc(r.script)}</div>` : ''}
     <div style="font-size:15px;letter-spacing:1px">FEEDBACK</div>
     <div class="fb-text ${r.feedback ? '' : 'wait'}">${r.feedback ? esc(r.feedback) : '선생님이 아직 피드백을 남기지 않았어요.'}</div>
+    ${r.feedbackAt ? `<div style="font-size:12px;color:#4a5470;text-align:right">${esc(r.feedbackBy || 'Teacher')} · ${esc(r.feedbackAt)}</div>` : ''}
     <div class="row">
       <button class="pill" id="fbDown">다운로드</button>
       <button class="pill red" id="fbDel">삭제</button>
@@ -417,13 +457,99 @@ function closeFeedback() { selectedId = null; $('app').classList.remove('with-fe
 
 // ---------- 녹음 ----------
 let stream, recorder, chunks = [], lastBlob, tick, scrollRaf, startAt;
+
+// ---------- 마이크: 목소리를 또렷하고 크게 ----------
+// 웅웅거리는 낮은 소리 제거 → 작은 소리는 키우고 큰 소리는 눌러 고르게(컴프레서) → 음량 올리기 → 찢어지지 않게 한 번 더 제한
+const Mic = {
+  ctx: null, out: null, analyser: null, raf: 0, quiet: 0,
+  begin() { // 클릭하자마자 만들어야 브라우저가 소리를 막지 않아요
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    this.ctx = new AC(); this.ctx.resume?.();
+  },
+  attach(src) {
+    if (!this.ctx) return src;
+    const c = this.ctx, input = c.createMediaStreamSource(src);
+    const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 85;
+    const comp = c.createDynamicsCompressor();
+    comp.threshold.value = -35; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.005; comp.release.value = 0.25;
+    const gain = c.createGain(); gain.gain.value = 3.2;
+    const limit = c.createDynamicsCompressor();
+    limit.threshold.value = -3; limit.knee.value = 0; limit.ratio.value = 20; limit.attack.value = 0.001; limit.release.value = 0.1;
+    this.analyser = c.createAnalyser(); this.analyser.fftSize = 1024;
+    this.out = c.createMediaStreamDestination();
+    input.connect(hp).connect(comp).connect(gain).connect(limit);
+    limit.connect(this.out); limit.connect(this.analyser);
+    const track = src.getAudioTracks()[0];
+    $('micBox').title = '마이크: ' + (track?.label || '기본 마이크');
+    this.meter();
+    return this.out.stream;
+  },
+  meter() {
+    const buf = new Float32Array(this.analyser.fftSize), bar = $('micLevel'), msg = $('micMsg');
+    const step = () => {
+      this.analyser.getFloatTimeDomainData(buf);
+      let peak = 0; for (const v of buf) peak = Math.max(peak, Math.abs(v));
+      const db = 20 * Math.log10(peak || 1e-6), pct = Math.max(0, Math.min(100, (db + 50) * 2));
+      bar.style.width = pct + '%'; bar.classList.toggle('loud', db > -2);
+      this.quiet = db < -40 ? this.quiet + 1 : 0;
+      msg.textContent = this.quiet > 60 * 4 ? '마이크 소리가 거의 안 들려요. 말해 보거나 마이크 설정을 확인해 주세요.' : '';
+      this.raf = requestAnimationFrame(step);
+    };
+    step();
+  },
+  end() {
+    cancelAnimationFrame(this.raf); this.ctx?.close?.();
+    this.ctx = this.out = this.analyser = null; this.quiet = 0;
+    $('micLevel').style.width = '0'; $('micMsg').textContent = '';
+  },
+};
+
 $('openRec').onclick = async () => {
   $('modal').classList.add('open');
+  Mic.begin();
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 }, audio: true });
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { width: 1280, height: 720 },
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+    });
     $('preview').srcObject = stream;
     FX.start($('preview'), $('stage'), showFxStatus);
+    stream.micStream = Mic.attach(stream);
   } catch (err) { alert('카메라/마이크 권한이 필요해요: ' + err.message); }
+};
+// ---------- 초기화: 처음부터 다시 읽기 + 카메라 다시 켜기 ----------
+// 녹화를 멈추고(찍던 영상은 버려요) 타이머·대본 스크롤을 처음으로, 카메라·마이크도 새로 켜요.
+// 써 둔 제목과 대본은 그대로 남겨요.
+$('camReset').onclick = async () => {
+  const btn = $('camReset'), msg = $('camMsg');
+  const recording = recorder?.state === 'recording';
+  if ((recording || lastBlob) && !confirm('지금까지 녹화한 영상이 지워지고 처음부터 다시 시작해요. 괜찮아요?')) return;
+  btn.disabled = true; msg.textContent = '처음으로 되돌리는 중…';
+  try {
+    if (recording) { recorder.onstop = null; recorder.stop(); }
+    recorder = null; chunks = []; lastBlob = null;
+    clearInterval(tick); cancelAnimationFrame(scrollRaf);
+    $('timer').textContent = '00:00'; $('timer').classList.remove('on');
+    $('recBtn').textContent = '● 녹화'; $('saveBtn').disabled = true;
+    $('prompter').style.display = 'none'; $('prompter').scrollTop = 0; $('scriptInput').style.display = '';
+
+    stream?.getTracks().forEach(t => t.stop()); stream = null; FX.stop(); Mic.end();
+    Mic.begin();
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { width: 1280, height: 720 },
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+    });
+    $('preview').srcObject = stream;
+    FX.reset();
+    FX.start($('preview'), $('stage'), showFxStatus);
+    stream.micStream = Mic.attach(stream);
+    msg.textContent = '✓ 준비됐어요. ‘녹화’를 누르면 처음부터 다시 읽어요.';
+  } catch (err) {
+    msg.textContent = '카메라를 켜지 못했어요: ' + err.message;
+  } finally {
+    btn.disabled = false; setTimeout(() => { if (!btn.disabled) msg.textContent = ''; }, 6000);
+  }
 };
 $('closeRec').onclick = () => { stopAll(); resetModal(); $('modal').classList.remove('open', 'max'); $('maxRec').textContent = '⤢'; };
 $('xRec').onclick = () => $('closeRec').click();
@@ -469,6 +595,13 @@ $('bgInput').onchange = async e => {
   FX.settings.bg = 'custom'; renderOptions(); e.target.value = '';
 };
 $('bandGrid').onclick = e => { const b = e.target.closest('[data-band]'); if (!b) return; FX.settings.band = b.dataset.band; saveFx(); renderOptions(); };
+// 영상 꾸미기 패널: 녹화할 때 정신없지 않게 평소엔 접어 두고, 펼친 상태는 기억해요
+function setFxOpen(open) {
+  $('fxPanel').hidden = !open; $('fxToggle').setAttribute('aria-expanded', String(open));
+  store.set('fxOpen', open);
+}
+$('fxToggle').onclick = () => setFxOpen($('fxPanel').hidden);
+setFxOpen(store.get('fxOpen', false));
 document.querySelectorAll('[data-fx]').forEach(i => i.oninput = () => { FX.settings[i.dataset.fx] = +i.value; saveFx(); });
 $('fxReset').onclick = () => { const { bg, band, hair } = FX.settings; Object.assign(FX.settings, FX.DEFAULTS, { bg, band, hair }); saveFx(); renderOptions(); };
 document.querySelectorAll('.tabs button').forEach(t => t.onclick = () => {
@@ -477,54 +610,7 @@ document.querySelectorAll('.tabs button').forEach(t => t.onclick = () => {
 });
 renderOptions();
 
-// ---------- 책 사진 → 글자 가져오기 (OCR) ----------
-let tesseractP;
-const loadTesseract = () => tesseractP ??= new Promise((res, rej) => {
-  const s = document.createElement('script');
-  s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
-  s.onload = () => res(window.Tesseract); s.onerror = () => { tesseractP = null; rej(new Error('OCR 라이브러리 로드 실패')); };
-  document.head.appendChild(s);
-});
-// 본문 줄만 고르기: 글자 비율·인식 신뢰도·글자 크기로 그림 속 잡글자/쪽번호/제목을 걸러요
-function cleanLine(t) {
-  return t.replace(/[\r\n]+/g, ' ').replace(/^[^A-Za-z"'“‘(]+/, '').replace(/[^A-Za-z0-9.!?,;:'"’”)\s]+$/, '').replace(/\s+/g, ' ').trim();
-}
-function goodLines(lines) {
-  const ok = (lines || []).map(l => ({ ...l, clean: cleanLine(l.text) })).filter(l => {
-    const t = l.clean, letters = (t.match(/[A-Za-z]/g) || []).length;
-    return letters >= 2 && letters / Math.max(1, t.replace(/\s/g, '').length) >= 0.6 && l.confidence >= 50;
-  });
-  if (ok.length < 3) return ok;
-  const hs = ok.map(l => l.bbox.y1 - l.bbox.y0).sort((a, b) => a - b), med = hs[hs.length >> 1];
-  return ok.filter(l => { const h = l.bbox.y1 - l.bbox.y0; return h > med * 0.6 && h < med * 1.6; });
-}
-// 한 줄씩 아래로 적기 (책에서 문단 사이가 떨어져 있으면 빈 줄 하나)
-function linesToScript(lines) {
-  const ls = goodLines(lines).sort((a, b) => a.bbox.y0 - b.bbox.y0);
-  if (!ls.length) return '';
-  const hs = ls.map(l => l.bbox.y1 - l.bbox.y0).sort((a, b) => a - b), med = hs[hs.length >> 1];
-  let out = ls[0].clean;
-  for (let i = 1; i < ls.length; i++) {
-    const gap = ls[i].bbox.y0 - ls[i - 1].bbox.y1;
-    out += (gap > med * 0.9 ? '\n\n' : '\n') + ls[i].clean;
-  }
-  return out;
-}
-// 이미지를 OCR하기 좋게: 크기 맞추기 + 흑백 + 대비 올리기 (노란 형광펜도 하얗게)
-function prepCanvas(img, sx, sy, sw, sh, targetW) {
-  const k = Math.min(3, Math.max(0.3, targetW / sw)), c = document.createElement('canvas');
-  c.width = Math.round(sw * k); c.height = Math.round(sh * k);
-  const g = c.getContext('2d'); g.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
-  const d = g.getImageData(0, 0, c.width, c.height), p = d.data;
-  for (let i = 0; i < p.length; i += 4) {
-    const y = Math.min(p[i], p[i + 1], p[i + 2]) * 0.3 + (0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]) * 0.7;
-    const v = Math.max(0, Math.min(255, (y - 128) * 1.5 + 150));
-    p[i] = p[i + 1] = p[i + 2] = v;
-  }
-  g.putImageData(d, 0, 0);
-  return c;
-}
-
+// ---------- 책 사진 → 글자 가져오기 (OCR: ocr.js) ----------
 const crop = { box: { x: .08, y: .08, w: .84, h: .84 }, touched: false, mode: null, start: null, off: null, orig: null };
 const clamp01 = v => Math.max(0, Math.min(1, v));
 function drawCrop() {
@@ -566,14 +652,12 @@ async function openCrop(src) {
   $('cropModal').classList.add('open'); $('cropOk').disabled = false;
   const hint = $('cropHint'); hint.textContent = '본문 위치를 자동으로 찾는 중… (직접 상자를 그려도 돼요)';
   try {
-    const T = await loadTesseract();
-    const W = img.naturalWidth, H = img.naturalHeight, c = prepCanvas(img, 0, 0, W, H, Math.min(1600, W)), k = c.width / W;
-    const { data } = await T.recognize(c, 'eng');
+    const W = img.naturalWidth, H = img.naturalHeight;
+    const found = await OCR.detect(img);
     if (img.src !== src) return;                      // 그 사이 다른 사진으로 바뀜
-    const good = goodLines(data.lines);
-    if (good.length && !crop.touched) {
-      const x0 = Math.min(...good.map(l => l.bbox.x0)) / k, y0 = Math.min(...good.map(l => l.bbox.y0)) / k;
-      const x1 = Math.max(...good.map(l => l.bbox.x1)) / k, y1 = Math.max(...good.map(l => l.bbox.y1)) / k;
+    const good = found ? [found] : [];
+    if (found && !crop.touched) {
+      const { x0, y0, x1, y1 } = found;
       const px = W * 0.02, py = H * 0.02;
       crop.box = { x: clamp01((x0 - px) / W), y: clamp01((y0 - py) / H), w: 0, h: 0 };
       crop.box.w = clamp01((x1 + px) / W) - crop.box.x; crop.box.h = clamp01((y1 + py) / H) - crop.box.y;
@@ -590,12 +674,8 @@ $('cropOk').onclick = async () => {
   const st = $('ocrStatus'); $('cropOk').disabled = true;
   try {
     $('cropHint').textContent = '글자 읽는 중…';
-    const T = await loadTesseract();
-    const c = prepCanvas(img, b.x * W, b.y * H, b.w * W, b.h * H, 1600);
-    const { data } = await T.recognize(c, 'eng', {
-      logger: m => { if (m.status === 'recognizing text') $('cropHint').textContent = `글자 읽는 중… ${Math.round(m.progress * 100)}%`; },
-    });
-    const text = linesToScript(data.lines);
+    const text = await OCR.read(img, { x: b.x * W, y: b.y * H, w: b.w * W, h: b.h * H },
+      p => { $('cropHint').textContent = `글자 읽는 중… ${Math.round(p * 100)}% (여러 번 읽고 맞춰 보는 중이에요)`; });
     if (!text) { $('cropHint').textContent = '글자를 찾지 못했어요. 밝은 곳에서 책을 정면으로 다시 찍어 주세요.'; return; }
     const ta = $('scriptInput');
     ta.value = ta.value.trim() ? `${ta.value.trim()}\n\n${text}` : text;
@@ -605,7 +685,7 @@ $('cropOk').onclick = async () => {
   finally { $('cropOk').disabled = false; }
 };
 
-$('ocrFile').onclick = () => $('ocrInput').click();
+$('ocrFile').onclick = () => { OCR.preload(); $('ocrInput').click(); };
 $('ocrInput').onchange = e => { const f = e.target.files[0]; if (f) openCrop(URL.createObjectURL(f)); e.target.value = ''; };
 $('ocrCam').onclick = () => {
   const v = $('preview');
@@ -620,7 +700,7 @@ $('recBtn').onclick = () => {
   if (!stream) return;
   chunks = [];
   const mime = ['video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
-  recorder = new MediaRecorder(FX.outputStream(stream), mime ? { mimeType: mime } : undefined);
+  recorder = new MediaRecorder(FX.outputStream(stream.micStream || stream), mime ? { mimeType: mime, audioBitsPerSecond: 128000 } : { audioBitsPerSecond: 128000 });
   recorder.ondataavailable = e => e.data.size && chunks.push(e.data);
   recorder.onstop = () => {
     lastBlob = new Blob(chunks, { type: recorder.mimeType });
@@ -652,7 +732,7 @@ $('saveBtn').onclick = async () => {
 function stopAll() {
   if (recorder?.state === 'recording') recorder.stop();
   stream?.getTracks().forEach(t => t.stop()); stream = null;
-  FX.stop();
+  FX.stop(); Mic.end();
   clearInterval(tick); cancelAnimationFrame(scrollRaf);
 }
 function resetModal() {

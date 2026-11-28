@@ -12,6 +12,13 @@
     font-family: "Noto Serif KR", "Times New Roman", serif; display: flex; align-items: center; justify-content: center; padding: 16px; }
   .wrap { width: min(440px, 100%); text-align: center; }
   .logo { font-size: 64px; margin: 0 0 28px; font-weight: 400; letter-spacing: -1px; }
+  a.brand { text-decoration: none; color: inherit; cursor: pointer; }
+  a.brand:hover .brand-logo { transform: scale(1.04); }
+  .brand-logo { transition: transform .15s; }
+  .brand { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 0 0 28px; }
+  .brand .logo { margin: 0; font-size: 54px; white-space: nowrap; }
+  .brand-logo { height: 84px; width: auto;  flex: none; }
+  @media (max-width: 480px) { .brand { gap: 10px; } .brand-logo { height: 52px; border-radius: 12px; } .brand .logo { font-size: 38px; } }
   .logo .ink { color: var(--yellow); } .logo .amp { color: #3b3b3b; } .logo .voice { color: var(--indigo); }
   .box { background: var(--panel); border: 10px solid var(--yellow); border-radius: 40px; padding: 36px 32px; text-align: left; }
   .box h2 { margin: 0 0 22px; font-weight: 400; font-size: 26px; letter-spacing: 2px; text-align: center; }
@@ -24,15 +31,18 @@
     background: var(--indigo); color: #fff; border: 6px solid var(--yellow); border-radius: 22px; }
   button:hover { filter: brightness(1.1); }
   .err { color: var(--red); font-size: 14px; margin-top: 12px; min-height: 20px; text-align: center; }
-  .hint { margin-top: 18px; font-size: 13px; color: #24304a; }
+  .ok { color: #1f6b3a; font-size: 14px; margin-bottom: 8px; text-align: center; }
+  .join { margin-top: 18px; font-size: 15px; color: #24304a; }
+  .join a { color: var(--indigo); font-weight: 600; }
   @media (max-width: 480px) { .logo { font-size: 48px; } .box { padding: 28px 20px; border-width: 8px; } }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1 class="logo"><span class="ink">Ink</span> <span class="amp">&amp;</span> <span class="voice">voice</span></h1>
+  <a class="brand" href="login.html" title="메인 화면으로"><img class="brand-logo" src="logo-knowhow.png" alt="KNOWHOW NEWYORK"><h1 class="logo"><span class="ink">Ink</span> <span class="amp">&amp;</span> <span class="voice">voice</span></h1></a>
   <form class="box" id="form">
     <h2>LOG-IN</h2>
+    <div class="ok" id="ok" hidden></div>
     <label for="id">아이디</label>
     <input type="text" id="id" autocomplete="username" autofocus required>
     <label for="pw">비밀번호</label>
@@ -41,15 +51,21 @@
     <button type="submit">ENTER</button>
     <div class="err" id="err"></div>
   </form>
-  <p class="hint">계정은 선생님께 받으세요.</p>
+  <p class="join">처음 오셨나요? <a href="signup.html">회원가입</a></p>
 </div>
-<script src="auth.js"></script>
+<script src="auth.js?v=20261128c"></script>
 <script>
-  if (Auth.current()) location.replace('index.html');
+  if (Auth.current()) location.replace(Auth.home(Auth.current()));
+  // 회원가입 직후: 아이디를 채워 주고 안내 문구 보여주기
+  try {
+    const joined = sessionStorage.getItem('justJoined');
+    if (joined) { sessionStorage.removeItem('justJoined'); id.value = joined; ok.hidden = false;
+      ok.textContent = '✓ 회원가입이 완료됐어요. 비밀번호를 입력해 로그인하세요.'; pw.focus(); }
+  } catch {}
   document.getElementById('form').onsubmit = e => {
     e.preventDefault();
-    const ok = Auth.login(id.value, pw.value, remember.checked);
-    if (ok) location.href = 'index.html';
+    const acc = Auth.login(id.value, pw.value, remember.checked);
+    if (acc) location.href = Auth.home(acc);
     else { err.textContent = '아이디 또는 비밀번호가 맞지 않아요.'; pw.value = ''; pw.focus(); }
   };
 </script>

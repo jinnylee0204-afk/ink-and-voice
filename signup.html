@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ink &amp; Voice 회원가입</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #7fa9db; --yellow: #ddd400; --indigo: #3f4194; --panel: #dfe3ef; --ink: #111; --red: #e3161b; --muted: #4a5470; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
+    font-family: "Noto Serif KR", "Times New Roman", serif; display: flex; align-items: center; justify-content: center; padding: 32px 16px; }
+  .wrap { width: min(480px, 100%); text-align: center; }
+  .logo { font-size: 56px; margin: 0 0 24px; font-weight: 400; letter-spacing: -1px; }
+  a.brand { text-decoration: none; color: inherit; cursor: pointer; }
+  a.brand:hover .brand-logo { transform: scale(1.04); }
+  .brand-logo { transition: transform .15s; }
+  .brand { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 0 0 28px; }
+  .brand .logo { margin: 0; font-size: 54px; white-space: nowrap; }
+  .brand-logo { height: 84px; width: auto;  flex: none; }
+  @media (max-width: 480px) { .brand { gap: 10px; } .brand-logo { height: 52px; border-radius: 12px; } .brand .logo { font-size: 38px; } }
+  .logo .ink { color: var(--yellow); } .logo .amp { color: #3b3b3b; } .logo .voice { color: var(--indigo); }
+  .box { background: var(--panel); border: 10px solid var(--yellow); border-radius: 40px; padding: 32px 30px; text-align: left; }
+  .box h2 { margin: 0 0 18px; font-weight: 400; font-size: 26px; letter-spacing: 2px; text-align: center; }
+  .group { margin: 20px 0 4px; padding-top: 14px; border-top: 3px dashed #b9bfd6; font-size: 13px; letter-spacing: 2px; color: var(--muted); }
+  .group:first-of-type { border-top: 0; padding-top: 0; margin-top: 0; }
+  label { display: block; font-size: 14px; margin: 12px 0 6px; }
+  label .req { color: var(--red); }
+  input, select { width: 100%; padding: 12px 14px; border: 3px solid var(--ink); border-radius: 14px; font: inherit; font-size: 16px; background: #fff; }
+  select { appearance: none; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23111' stroke-width='2'/%3E%3C/svg%3E") right 14px center no-repeat; padding-right: 36px; }
+  input:focus, select:focus { outline: 3px solid var(--indigo); outline-offset: 2px; }
+  input.bad, select.bad { border-color: var(--red); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .help { font-size: 12px; color: var(--muted); margin-top: 4px; min-height: 1em; }
+  .help.err { color: var(--red); }
+  label.agree { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; margin: 12px 0 2px; cursor: pointer; }
+  label.agree input { width: 18px; height: 18px; margin: 2px 0 0; flex: none; accent-color: var(--indigo); }
+  .terms { font-size: 12px; color: var(--muted); margin-left: 26px; line-height: 1.6; }
+  button { width: 100%; margin-top: 26px; padding: 14px; font: inherit; font-size: 20px; letter-spacing: 2px; cursor: pointer;
+    background: var(--indigo); color: #fff; border: 6px solid var(--yellow); border-radius: 22px; }
+  button:hover { filter: brightness(1.1); }
+  .err { color: var(--red); font-size: 14px; margin-top: 12px; min-height: 20px; text-align: center; }
+  .back { margin-top: 18px; font-size: 15px; color: #24304a; }
+  .back a { color: var(--indigo); font-weight: 600; }
+  @media (max-width: 480px) { .logo { font-size: 44px; } .box { padding: 24px 18px; border-width: 8px; border-radius: 30px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="brand" href="login.html" title="메인 화면으로"><img class="brand-logo" src="logo-knowhow.png" alt="KNOWHOW NEWYORK"><h1 class="logo"><span class="ink">Ink</span> <span class="amp">&amp;</span> <span class="voice">voice</span></h1></a>
+  <form class="box" id="form" novalidate>
+    <h2>JOIN</h2>
+
+    <div class="group">학생 정보</div>
+    <label for="nameEn">영어 이름 <span class="req">*</span></label>
+    <input type="text" id="nameEn" autocomplete="off" placeholder="예: Tom" required>
+    <div class="help" id="nameEnHelp">수업에서 쓰는 영어 이름이에요. 화면에 크게 보여요.</div>
+
+    <label for="name">한국 이름 <span class="req">*</span></label>
+    <input type="text" id="name" autocomplete="name" placeholder="예: 홍길동" required>
+    <div class="help" id="nameHelp"></div>
+
+    <label for="school">학년 <span class="req">*</span></label>
+    <div class="two">
+      <select id="school" required aria-label="학교">
+        <option value="">학교 선택</option>
+        <option value="초등">초등학교</option>
+        <option value="중등">중학교</option>
+        <option value="고등">고등학교</option>
+      </select>
+      <select id="grade" required disabled aria-label="학년">
+        <option value="">학년 선택</option>
+      </select>
+    </div>
+    <div class="help" id="gradeHelp"></div>
+
+    <label for="email">이메일 주소 <span class="req">*</span></label>
+    <input type="email" id="email" autocomplete="email" placeholder="example@email.com" required>
+    <div class="help" id="emailHelp"></div>
+
+    <label for="phone">핸드폰 번호 <span class="req">*</span></label>
+    <input type="tel" id="phone" autocomplete="tel" inputmode="numeric" placeholder="010-1234-5678" required>
+    <div class="help" id="phoneHelp"></div>
+
+    <div class="group">로그인 정보</div>
+    <label for="uid">아이디 <span class="req">*</span></label>
+    <input type="text" id="uid" autocomplete="username" placeholder="영문 소문자·숫자 4~16자" required>
+    <div class="help" id="uidHelp">영문 소문자와 숫자로 4~16자</div>
+
+    <label for="pw">비밀번호 <span class="req">*</span></label>
+    <input type="password" id="pw" autocomplete="new-password" placeholder="6자 이상" required>
+    <div class="help" id="pwHelp"></div>
+
+    <label for="pw2">비밀번호 확인 <span class="req">*</span></label>
+    <input type="password" id="pw2" autocomplete="new-password" required>
+    <div class="help" id="pw2Help"></div>
+
+    <div class="group">약관 동의</div>
+    <label class="agree"><input type="checkbox" id="agreePrivacy"> <span><b>[필수]</b> 개인정보 수집·이용 동의</span></label>
+    <div class="terms">수집 항목: 이름, 학년, 이메일, 핸드폰 번호 · 목적: 회원 관리, 수업·피드백 안내 · 보관: 회원 탈퇴 시까지</div>
+    <div class="help" id="agreeHelp"></div>
+    <label class="agree"><input type="checkbox" id="agreeMarketing"> <span><b>[선택]</b> 홍보·이벤트 정보 수신 동의 (이메일·문자)</span></label>
+    <div class="terms">새 수업, 이벤트, 할인 소식을 보내 드려요. 동의하지 않아도 가입할 수 있어요.</div>
+
+    <button type="submit">가입하기</button>
+    <div class="err" id="err"></div>
+  </form>
+  <p class="back">이미 계정이 있나요? <a href="login.html">로그인</a></p>
+</div>
+<script src="auth.js?v=20261128c"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  if (Auth.current()) location.replace(Auth.home(Auth.current()));
+
+  // 학교를 고르면 학년 목록이 바뀌어요 (초등 1~6, 중·고등 1~3)
+  $('school').onchange = () => {
+    const n = { '초등': 6, '중등': 3, '고등': 3 }[$('school').value] || 0;
+    $('grade').innerHTML = '<option value="">학년 선택</option>' +
+      Array.from({ length: n }, (_, i) => `<option value="${i + 1}">${i + 1}학년</option>`).join('');
+    $('grade').disabled = !n;
+  };
+
+  // 핸드폰 번호 자동 하이픈: 01012345678 → 010-1234-5678
+  $('phone').oninput = e => {
+    const d = e.target.value.replace(/\D/g, '').slice(0, 11);
+    e.target.value = d.length < 4 ? d : d.length < 8 ? `${d.slice(0, 3)}-${d.slice(3)}`
+      : d.length < 11 ? `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}` : `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`;
+  };
+  $('nameEn').onblur = e => { const v = e.target.value.trim(); e.target.value = v.replace(/\b[a-z]/g, c => c.toUpperCase()); };
+  $('uid').oninput = e => { e.target.value = e.target.value.toLowerCase().replace(/\s/g, ''); };
+
+  const rules = [
+    ['nameEn', 'nameEnHelp', () => /^[A-Za-z][A-Za-z .'-]{0,29}$/.test($('nameEn').value.trim()) || '영어 이름을 영문으로 입력해 주세요. (예: Tom)'],
+    ['name', 'nameHelp', () => $('name').value.trim().length >= 1 || '한국 이름을 입력해 주세요.'],
+    ['school', 'gradeHelp', () => !!$('school').value || '학교를 골라 주세요.'],
+    ['grade', 'gradeHelp', () => !!$('grade').value || '학년을 골라 주세요.'],
+    ['email', 'emailHelp', () => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test($('email').value.trim()) || '이메일 주소를 확인해 주세요.'],
+    ['phone', 'phoneHelp', () => /^01[016789]-?\d{3,4}-?\d{4}$/.test($('phone').value.trim()) || '핸드폰 번호를 확인해 주세요. (예: 010-1234-5678)'],
+    ['uid', 'uidHelp', () => /^[a-z0-9]{4,16}$/.test($('uid').value) ? (!Auth.exists($('uid').value) || '이미 사용 중인 아이디예요.') : '영문 소문자와 숫자로 4~16자로 만들어 주세요.'],
+    ['pw', 'pwHelp', () => $('pw').value.length >= 6 || '비밀번호는 6자 이상이에요.'],
+    ['pw2', 'pw2Help', () => ($('pw2').value && $('pw2').value === $('pw').value) || '비밀번호가 서로 달라요.'],
+    ['agreePrivacy', 'agreeHelp', () => $('agreePrivacy').checked || '개인정보 수집·이용에 동의해야 가입할 수 있어요.'],
+  ];
+  function check() {
+    document.querySelectorAll('.help').forEach(h => { h.classList.remove('err'); if (h.id !== 'uidHelp' && h.id !== 'nameEnHelp') h.textContent = ''; });
+    $('uidHelp').textContent = '영문 소문자와 숫자로 4~16자';
+    $('nameEnHelp').textContent = '수업에서 쓰는 영어 이름이에요. 화면에 크게 보여요.';
+    let first = null;
+    for (const [field, help, test] of rules) {
+      const r = test(); $(field).classList.toggle('bad', r !== true);
+      if (r !== true && !$(help).classList.contains('err')) { $(help).textContent = r; $(help).classList.add('err'); }
+      if (r !== true && !first) first = field;
+    }
+    return first;
+  }
+
+  $('form').onsubmit = e => {
+    e.preventDefault(); $('err').textContent = '';
+    const bad = check();
+    if (bad) { $(bad).focus(); $('err').textContent = '빨간 칸을 확인해 주세요.'; return; }
+    const r = Auth.register({ id: $('uid').value, pw: $('pw').value, nameEn: $('nameEn').value, nameKo: $('name').value,
+      school: $('school').value, grade: +$('grade').value, email: $('email').value, phone: $('phone').value,
+      marketing: $('agreeMarketing').checked });
+    if (!r.ok) { $('err').textContent = r.error; return; }
+    try { sessionStorage.setItem('justJoined', r.acc.id); } catch {}
+    location.href = 'login.html';
+  };
+</script>
+</body>
+</html>
