@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ink &amp; Voice 낭독 녹음</title>
-<script src="auth.js?v=20261128d"></script>
+<script src="auth.js?v=20261128e"></script>
 <script>{ const a = Auth.current(); if (!a) location.replace('login.html'); else if (a.role === 'teacher') location.replace('teacher.html'); }</script>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -166,14 +166,10 @@
   .fx-toggle[aria-expanded=true] { background: var(--indigo); color: #fff; border-color: var(--yellow); }
   .fx-toggle .caret { display: inline-block; transition: transform .15s; }
   .fx-toggle[aria-expanded=true] .caret { transform: rotate(180deg); }
-  .stage-wrap { position: relative; }
-  .stage-hud { position: absolute; top: 18px; left: 18px; display: flex; align-items: center; gap: 10px; padding: 6px 14px;
-    background: rgba(17, 17, 17, .55); border-radius: 999px; pointer-events: none; }
-  .timer { font-variant-numeric: tabular-nums; font-size: 22px; color: #fff; letter-spacing: 2px; line-height: 1.2; }
-  .timer.on { color: #ff6b6b; }
-  .timer.on::before { content: '● '; font-size: 14px; vertical-align: 3px; }
-  .stage-hud .mic { color: #fff; }
-  .stage-hud .mic-bar { background: rgba(255,255,255,.3); }
+  .stage-hud { display: flex; align-items: center; gap: 14px; margin-bottom: -6px; }
+  .timer { font-variant-numeric: tabular-nums; font-size: 26px; color: var(--ink); letter-spacing: 2px; line-height: 1.2; }
+  .timer.on { color: var(--red); }
+  .timer.on::before { content: '● '; font-size: 16px; vertical-align: 4px; }
   .rec-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
   .icon-btn { width: 52px; height: 52px; flex: none; border-radius: 50%; border: 4px solid var(--ink); background: #fff; color: #555;
     display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
@@ -272,14 +268,12 @@
     </div>
     <div class="modal-col">
       <video id="preview" autoplay muted playsinline></video>
-      <div class="stage-wrap">
-        <canvas id="stage" width="640" height="480"></canvas>
-        <!-- 화면 왼쪽 위: 녹화 시간 + 마이크 소리 크기 (녹화 영상에는 안 찍혀요) -->
-        <div class="stage-hud">
-          <span class="timer" id="timer">00:00</span>
-          <div class="mic" id="micBox" title="마이크"><span>🎤</span><span class="mic-bar"><i id="micLevel"></i></span></div>
-        </div>
+      <!-- 화면 바깥 왼쪽 위: 녹화 시간 + 마이크 소리 크기 -->
+      <div class="stage-hud">
+        <span class="timer" id="timer">00:00</span>
+        <div class="mic" id="micBox" title="마이크"><span>🎤</span><span class="mic-bar"><i id="micLevel"></i></span></div>
       </div>
+      <canvas id="stage" width="640" height="480"></canvas>
       <div class="rec-row">
         <button class="icon-btn" id="camReset" title="초기화 — 처음부터 다시 읽거나, 화면에 내 모습이 안 보일 때 눌러요" aria-label="초기화">
           <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>
@@ -347,9 +341,9 @@
   </div>
 </div>
 
-<script src="effects.js?v=20261128d"></script>
-<script src="camera.js?v=20261128d"></script>
-<script src="ocr.js?v=20261128d"></script>
+<script src="effects.js?v=20261128e"></script>
+<script src="camera.js?v=20261128e"></script>
+<script src="ocr.js?v=20261128e"></script>
 <script>
 const user = Auth.current();
 // ---------- 저장소 (IndexedDB: 영상 / localStorage: 목록) ----------
