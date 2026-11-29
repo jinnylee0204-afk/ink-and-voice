@@ -223,68 +223,6 @@
   .mic-bar i { display: block; height: 100%; width: 0; background: #3cb371; transition: width .08s linear; }
   .mic-bar i.loud { background: #e0a020; }
   .mic-msg { font-size: 12px; color: var(--red); min-height: 1em; }
-  /* AI 선생님 읽어주기 */
-  .tts-bar { background: var(--panel); border: 4px solid var(--indigo); border-radius: 20px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
-  .tts-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .tts-row.small { font-size: 12px; color: #3a4466; }
-  .tts-main { border: 4px solid var(--indigo); background: var(--indigo); color: #fff; border-radius: 999px; padding: 8px 16px; font: inherit; font-size: 15px; cursor: pointer; }
-  .tts-main:disabled { opacity: .45; cursor: default; }
-  .tts-main.busy { opacity: .8; }
-  .tts-sm { border: 3px solid var(--indigo); background: #fff; color: var(--indigo); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; }
-  .tts-sm:disabled { opacity: .45; cursor: default; }
-  .tts-tag { background: #fff; border: 2px solid var(--indigo); color: var(--indigo); border-radius: 999px; padding: 1px 8px; }
-  .mock-tag { background: #ffe9a8; border: 2px solid #c79a00; color: #6b5200; border-radius: 999px; padding: 1px 8px; font-size: 12px; }
-  .tts-status { flex: 1; min-width: 120px; }
-  .seg { display: inline-flex; border: 3px solid var(--indigo); border-radius: 999px; overflow: hidden; background: #fff; }
-  .seg button { border: 0; background: none; padding: 5px 12px; cursor: pointer; font: inherit; font-size: 13px; color: var(--indigo); }
-  .seg button + button { border-left: 2px solid var(--indigo); }
-  .seg button.on { background: var(--indigo); color: #fff; }
-  .seg button:disabled { opacity: .5; cursor: default; }
-  /* 단어 복습 */
-  .vocab { background: #fffdf3; border: 4px solid var(--yellow); border-radius: 20px; }
-  .vocab summary { cursor: pointer; padding: 10px 14px; font-size: 16px; color: var(--indigo); list-style-position: inside; }
-  .v-count { font-size: 12px; background: var(--indigo); color: #fff; border-radius: 999px; padding: 1px 8px; margin-left: 4px; }
-  .v-count:empty { display: none; }
-  .vocab-body { padding: 4px 14px 14px; display: flex; flex-direction: column; gap: 10px; max-height: 58vh; overflow: auto; }
-  /* 넓은 화면: 단어 영역을 펼쳐 오른쪽이 길어져도 카메라·녹화·저장 버튼(왼쪽)은 화면에 그대로 */
-  @media (min-width: 641px) { .modal-box > .modal-col:not(.script-col) { position: sticky; top: 0; align-self: start; } }
-  .v-msg { margin: 0; font-size: 14px; color: #3a4466; } .v-msg.err { color: #b3261e; }
-  .v-hint { margin: 0; min-height: 1em; font-size: 12px; color: #6a7290; text-align: center; }
-  .v-btn { border: 3px solid var(--indigo); background: #fff; color: var(--indigo); border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 14px; cursor: pointer; }
-  .v-btn.primary { background: var(--indigo); color: #fff; }
-  .v-btn.sm { padding: 3px 10px; font-size: 12px; }
-  .v-btn.wide { width: 100%; }
-  .v-btn:disabled { opacity: .4; cursor: default; }
-  .v-stale { background: #fff3cd; border: 2px dashed #c79a00; border-radius: 12px; padding: 8px 10px; font-size: 13px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .v-nav { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
-  .v-prog { font-variant-numeric: tabular-nums; min-width: 56px; text-align: center; }
-  .spin { display: inline-block; width: 14px; height: 14px; border: 3px solid #c9cde0; border-top-color: var(--indigo); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  .fcard { position: relative; min-height: 200px; perspective: 900px; cursor: pointer; outline: none; }
-  .fface { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: transform .45s; border-radius: 18px;
-    border: 4px solid var(--ink); background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 14px; text-align: center; }
-  .fface.back { transform: rotateY(180deg); background: #eef3ff; }
-  .fcard.flipped .front { transform: rotateY(180deg); } .fcard.flipped .back { transform: rotateY(360deg); }
-  .fcard:focus-visible .fface { box-shadow: 0 0 0 4px var(--yellow); }
-  .f-word { font-size: 40px; color: var(--indigo); line-height: 1.1; word-break: break-word; }
-  .f-tip { font-size: 12px; color: #8a91ab; }
-  .f-mean { font-size: 28px; color: #1d1f33; } .f-pos { font-size: 13px; color: #fff; background: var(--indigo); border-radius: 999px; padding: 1px 10px; }
-  .f-ex { font-size: 15px; color: #1d1f33; } .f-exko { font-size: 13px; color: #4a5470; }
-  .pron { border: 3px solid var(--indigo); background: var(--yellow); border-radius: 999px; padding: 5px 14px; font: inherit; font-size: 14px; cursor: pointer; }
-  .pron:disabled { opacity: .45; cursor: default; }
-  .q-head { display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: var(--indigo); }
-  .q-word { font-size: 44px; text-align: center; color: var(--indigo); padding: 6px 0 0; word-break: break-word; }
-  .q-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .q-opt { border: 3px solid var(--ink); background: #fff; border-radius: 14px; padding: 12px 8px; font: inherit; font-size: 16px; cursor: pointer; }
-  .q-opt:hover:not(:disabled) { background: #eef3ff; }
-  .q-opt.right { background: #d7f5dd; border-color: #2e8b47; } .q-opt.wrong { background: #fde2e2; border-color: #c62828; } .q-opt.dim { opacity: .55; }
-  .q-opt:disabled { cursor: default; }
-  .q-fb { text-align: center; font-size: 16px; } .q-fb.ok { color: #2e8b47; } .q-fb.no { color: #b3261e; }
-  .q-done { display: flex; flex-direction: column; gap: 10px; text-align: center; }
-  .q-score { font-size: 26px; color: var(--indigo); }
-  .q-wrong { text-align: left; background: #fff; border: 3px solid var(--ink); border-radius: 14px; padding: 8px 12px; font-size: 14px; }
-  .q-wrong ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.8; }
-  @media (max-width: 640px) { .q-opts { grid-template-columns: 1fr; } .f-word, .q-word { font-size: 34px; } }
   .fontsize { font-size: 14px; display: flex; align-items: center; gap: 10px; }
   .fontsize .a-sm { font-size: 13px; } .fontsize .a-lg { font-size: 22px; }
   .fontsize input { flex: 1; accent-color: var(--indigo); height: 28px; touch-action: manipulation; }
@@ -429,26 +367,9 @@
       </div>
       <textarea id="scriptInput" placeholder="여기에 읽을 영어 대본을 붙여넣거나, 위 버튼으로 책 사진을 찍으면 글자를 자동으로 가져와요."></textarea>
       <div class="prompter" id="prompter"></div>
-      <label class="fontsize">대본 글씨 크기 <span class="a-sm" aria-hidden="true">가</span>
-        <input type="range" id="fontSize" min="14" max="48" step="1" value="24" aria-label="대본 글씨 크기">
+      <label class="fontsize">글자 크기 조절 <span class="a-sm" aria-hidden="true">가</span>
+        <input type="range" id="fontSize" min="14" max="48" step="1" value="24" aria-label="글자 크기 조절">
         <span class="a-lg" aria-hidden="true">가</span><output id="fontSizeVal">24px</output></label>
-      <!-- AI 선생님 읽어주기 -->
-      <div class="tts-bar" id="ttsBar">
-        <div class="tts-row">
-          <button class="tts-main" id="ttsPlay" disabled>🔊 선생님 읽어주세요</button>
-          <button class="tts-sm" id="ttsRestart" hidden title="처음부터 다시 듣기">⟲ 처음부터</button>
-          <div class="seg" id="ttsRate" role="group" aria-label="읽기 속도"><button data-rate="slow">느리게</button><button data-rate="normal" class="on">보통</button></div>
-        </div>
-        <div class="tts-row small">
-          <span class="tts-tag">🎙 AI 선생님 음성</span><span class="mock-tag" id="ttsMock" hidden>테스트 모드 · 가짜 소리</span>
-          <span class="tts-status" id="ttsStatus"></span><button class="tts-sm" id="ttsRetry" hidden>다시 시도</button>
-        </div>
-      </div>
-      <!-- 단어 복습: 접어 둘 수 있어요 (녹화 버튼이 밀리지 않게) -->
-      <details class="vocab" id="vocabBox">
-        <summary>📚 단어 복습하기 <span class="v-count" id="vocabCount"></span></summary>
-        <div class="vocab-body" id="vocabBody"></div>
-      </details>
     </div>
   </div>
 </div>
@@ -473,9 +394,6 @@
 <script src="effects.js?v=20261128e"></script>
 <script src="camera.js?v=20261129b"></script>
 <script src="ocr.js?v=20261129a"></script>
-<script src="config.js?v=20261129a"></script>
-<script src="ai-core.js?v=20261129a"></script>
-<script src="ai.js?v=20261129a"></script>
 <script>
 const user = Auth.current();
 // ---------- 저장소 (IndexedDB: 영상 / localStorage: 목록) ----------
@@ -708,7 +626,6 @@ const Mic = {
 
 $('openRec').onclick = async () => {
   $('modal').classList.add('open');
-  AI.open();
   Mic.begin();
   try {
     stream = await navigator.mediaDevices.getUserMedia({
@@ -730,7 +647,6 @@ $('camReset').onclick = async () => {
   btn.disabled = true; msg.textContent = '처음으로 되돌리는 중…';
   try {
     if (recording) { recorder.onstop = null; recorder.stop(); }
-    AI.setLocked(false);
     recorder = null; chunks = []; lastBlob = null;
     clearInterval(tick); cancelAnimationFrame(scrollRaf);
     $('timer').textContent = '00:00'; $('timer').classList.remove('on');
@@ -754,7 +670,7 @@ $('camReset').onclick = async () => {
     btn.disabled = false; setTimeout(() => { if (!btn.disabled) msg.textContent = ''; }, 6000);
   }
 };
-$('closeRec').onclick = () => { stopAll(); resetModal(); AI.reset(); $('modal').classList.remove('open', 'max'); $('maxRec').textContent = '⤢'; };
+$('closeRec').onclick = () => { stopAll(); resetModal(); $('modal').classList.remove('open', 'max'); $('maxRec').textContent = '⤢'; };
 $('xRec').onclick = () => $('closeRec').click();
 $('maxRec').onclick = () => {
   const on = $('modal').classList.toggle('max');
@@ -883,7 +799,6 @@ $('cropOk').onclick = async () => {
     const ta = $('scriptInput');
     ta.value = ta.value.trim() ? `${ta.value.trim()}\n\n${text}` : text;
     $('cropModal').classList.remove('open');
-    AI.onScriptExtracted();                 // 최종 대본으로 단어 카드 자동 생성
     st.textContent = '✓ 본문을 한 줄씩 가져왔어요. 틀린 글자는 직접 고쳐 주세요.';
   } catch (err) { $('cropHint').textContent = '읽기에 실패했어요: ' + err.message; }
   finally { $('cropOk').disabled = false; }
@@ -934,10 +849,8 @@ $('recBtn').onclick = () => {
     clearInterval(tick); cancelAnimationFrame(scrollRaf);
     $('timer').classList.remove('on');
     $('recBtn').textContent = '● 다시 녹화'; $('saveBtn').disabled = false;
-    AI.setLocked(false);                    // 잠금만 풀고 자동 재생은 하지 않아요
   };
   recorder.start();
-  AI.setLocked(true);                       // 녹화 중: 선생님 음성·단어 발음 즉시 멈추고 잠가요
   const p = $('prompter'); p.textContent = $('scriptInput').value || '(대본 없음)';
   p.style.display = 'block'; $('scriptInput').style.display = 'none'; p.scrollTop = 0;
   const step = () => { p.scrollTop += 20 / 60; scrollRaf = requestAnimationFrame(step); };   // 대본이 천천히 올라가요
@@ -982,7 +895,6 @@ $('fontSize').addEventListener('input', e => applyFontSize(e.target.value));
 applyFontSize((() => { try { return localStorage.getItem('scriptFontSize'); } catch { return null; } })() || (matchMedia('(max-width: 640px)').matches ? 20 : 24));
 
 render();
-AI.init();
 </script>
 </body>
 </html>
