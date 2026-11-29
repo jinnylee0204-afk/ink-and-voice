@@ -285,8 +285,10 @@
   .q-wrong { text-align: left; background: #fff; border: 3px solid var(--ink); border-radius: 14px; padding: 8px 12px; font-size: 14px; }
   .q-wrong ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.8; }
   @media (max-width: 640px) { .q-opts { grid-template-columns: 1fr; } .f-word, .q-word { font-size: 34px; } }
-  .speed { font-size: 14px; display: flex; align-items: center; gap: 10px; }
-  .speed input { flex: 1; accent-color: var(--indigo); }
+  .fontsize { font-size: 14px; display: flex; align-items: center; gap: 10px; }
+  .fontsize .a-sm { font-size: 13px; } .fontsize .a-lg { font-size: 22px; }
+  .fontsize input { flex: 1; accent-color: var(--indigo); height: 28px; touch-action: manipulation; }
+  .fontsize output { min-width: 42px; text-align: right; font-variant-numeric: tabular-nums; color: #3a4466; }
   .rec-btn { background: var(--red); color: #fff; border: 4px solid var(--ink); border-radius: 999px; padding: 10px 22px; cursor: pointer; font-size: 16px; }
   .pill:disabled { opacity: .4; cursor: default; }
 
@@ -427,7 +429,9 @@
       </div>
       <textarea id="scriptInput" placeholder="여기에 읽을 영어 대본을 붙여넣거나, 위 버튼으로 책 사진을 찍으면 글자를 자동으로 가져와요."></textarea>
       <div class="prompter" id="prompter"></div>
-      <label class="speed">대본 속도 <input type="range" id="speed" min="0" max="60" value="20"></label>
+      <label class="fontsize">대본 글씨 크기 <span class="a-sm" aria-hidden="true">가</span>
+        <input type="range" id="fontSize" min="14" max="48" step="1" value="24" aria-label="대본 글씨 크기">
+        <span class="a-lg" aria-hidden="true">가</span><output id="fontSizeVal">24px</output></label>
       <!-- AI 선생님 읽어주기 -->
       <div class="tts-bar" id="ttsBar">
         <div class="tts-row">
@@ -936,7 +940,7 @@ $('recBtn').onclick = () => {
   AI.setLocked(true);                       // 녹화 중: 선생님 음성·단어 발음 즉시 멈추고 잠가요
   const p = $('prompter'); p.textContent = $('scriptInput').value || '(대본 없음)';
   p.style.display = 'block'; $('scriptInput').style.display = 'none'; p.scrollTop = 0;
-  const step = () => { p.scrollTop += $('speed').value / 60; scrollRaf = requestAnimationFrame(step); };
+  const step = () => { p.scrollTop += 20 / 60; scrollRaf = requestAnimationFrame(step); };   // 대본이 천천히 올라가요
   scrollRaf = requestAnimationFrame(step);
   startAt = Date.now(); $('timer').classList.add('on');
   tick = setInterval(() => { const s = Math.floor((Date.now() - startAt) / 1000);
@@ -966,6 +970,16 @@ function resetModal() {
   $('prompter').style.display = 'none'; $('scriptInput').style.display = '';
   $('titleInput').value = ''; $('scriptInput').value = ''; $('ocrStatus').textContent = '';
 }
+
+// ---------- 대본 글씨 크기: 스위치를 옮기는 대로 대본(입력칸·녹화 중 대본) 글씨가 바로 바뀌어요 ----------
+function applyFontSize(v) {
+  v = Math.max(14, Math.min(48, +v || 24));
+  $('scriptInput').style.fontSize = $('prompter').style.fontSize = v + 'px';
+  $('fontSize').value = v; $('fontSizeVal').textContent = v + 'px';
+  try { localStorage.setItem('scriptFontSize', v); } catch {}
+}
+$('fontSize').addEventListener('input', e => applyFontSize(e.target.value));
+applyFontSize((() => { try { return localStorage.getItem('scriptFontSize'); } catch { return null; } })() || (matchMedia('(max-width: 640px)').matches ? 20 : 24));
 
 render();
 AI.init();
