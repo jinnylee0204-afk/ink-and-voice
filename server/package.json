@@ -1,0 +1,16 @@
+{
+  "name": "ink-and-voice-ai-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ink & Voice AI 서버: AI 선생님 음성(Azure Speech) + 단어 카드 생성(Claude API). API 키는 이 서버의 환경변수에만 있어요.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.mjs",
+    "mock": "MOCK_AI=1 node server.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0"
+  }
+}
