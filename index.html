@@ -714,9 +714,9 @@ $('cropOk').onclick = async () => {
   if (b.w < 0.03 || b.h < 0.03) { $('cropHint').textContent = '상자가 너무 작아요. 본문 전체를 감싸 주세요.'; return; }
   const st = $('ocrStatus'); $('cropOk').disabled = true;
   try {
-    $('cropHint').textContent = '글자 읽는 중…';
+    $('cropHint').textContent = '대본 추출 중…';
     const text = await OCR.read(img, { x: b.x * W, y: b.y * H, w: b.w * W, h: b.h * H },
-      p => { $('cropHint').textContent = `글자 읽는 중… ${Math.round(p * 100)}% (여러 번 읽고 맞춰 보는 중이에요)`; });
+      p => { $('cropHint').textContent = `대본 추출 중… ${Math.round(p * 100)}%`; });
     if (!text) { $('cropHint').textContent = '글자를 찾지 못했어요. 밝은 곳에서 책을 정면으로 다시 찍어 주세요.'; return; }
     const ta = $('scriptInput');
     ta.value = ta.value.trim() ? `${ta.value.trim()}\n\n${text}` : text;
