@@ -57,7 +57,8 @@ const Auth = {
     });
     return true;
   },
-  home(acc) { return acc && acc.role === 'teacher' ? 'teacher.html' : 'index.html'; },
+  // 로그인 후 이동할 때 주소 뒤에 시간을 붙여요 → 브라우저가 예전에 저장해 둔 화면 대신 항상 최신 화면을 불러와요
+  home(acc) { return (acc && acc.role === 'teacher' ? 'teacher.html' : 'index.html') + '?t=' + Date.now(); },
   exists(id) { return this.all().some(a => a.id === id.trim().toLowerCase()); },
   register(info) {
     const id = info.id.trim().toLowerCase();
