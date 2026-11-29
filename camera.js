@@ -232,9 +232,15 @@ const FX = (() => {
   const logo = new Image(); logo.src = 'logo-knowhow.png';
   function drawLogo() {
     if (!logo.complete || !logo.naturalWidth) return;
-    const W = canvas.width, H = canvas.height, w = Math.round(Math.min(W, H) * 0.13), h = w * logo.naturalHeight / logo.naturalWidth;
-    const m = Math.round(Math.min(W, H) * 0.03);
-    ctx.save(); ctx.globalAlpha = 0.92; ctx.drawImage(logo, W - w - m, m, w, h); ctx.restore();
+    const W = canvas.width, H = canvas.height;
+    // 화면에서는 영상(16:9)을 4:3 칸에 꽉 채우느라 양옆이 잘려 보여요 → 실제로 보이는 영역의 오른쪽 위에 그려요
+    let vx = 0, vy = 0, vw = W, vh = H;
+    const cw = canvas.clientWidth, ch = canvas.clientHeight;
+    if (cw && ch && getComputedStyle(canvas).objectFit === 'cover') {
+      const k = Math.max(cw / W, ch / H); vw = cw / k; vh = ch / k; vx = (W - vw) / 2; vy = (H - vh) / 2;
+    }
+    const w = Math.round(Math.min(vw, vh) * 0.14), h = w * logo.naturalHeight / logo.naturalWidth, m = Math.round(Math.min(vw, vh) * 0.035);
+    ctx.save(); ctx.globalAlpha = 0.95; ctx.drawImage(logo, vx + vw - w - m, vy + m, w, h); ctx.restore();
   }
 
   function loop() {
