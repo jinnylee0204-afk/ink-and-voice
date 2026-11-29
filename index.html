@@ -417,9 +417,12 @@
     <div class="modal-col script-col">
       <input type="text" id="titleInput" placeholder="Title (예: The Life Cycle of a Frog)">
       <div class="ocr-row">
-        <button class="ocr-btn" id="ocrFile">📷 책 사진으로 대본 가져오기</button>
-        <button class="ocr-btn" id="ocrCam" title="책을 카메라에 비추고 누르세요">🎥 지금 카메라로 찍기</button>
-        <input type="file" id="ocrInput" accept="image/*" capture="environment" hidden>
+        <button class="ocr-btn" id="ocrFile" title="앨범(사진 보관함)에서 책 사진을 골라요">📷 책 사진으로 대본 가져오기</button>
+        <button class="ocr-btn" id="ocrCam" title="휴대폰은 뒤쪽 카메라로 책을 찍어요">🎥 지금 카메라로 찍기</button>
+        <!-- 앨범에서 고르기 (capture 없음 → 사진 보관함이 열려요) -->
+        <input type="file" id="ocrInput" accept="image/*" hidden>
+        <!-- 휴대폰 카메라로 찍기 (capture=environment → 셀카 반대쪽, 뒤쪽 카메라) -->
+        <input type="file" id="ocrCamInput" accept="image/*" capture="environment" hidden>
         <span class="ocr-status" id="ocrStatus"></span>
       </div>
       <textarea id="scriptInput" placeholder="여기에 읽을 영어 대본을 붙여넣거나, 위 버튼으로 책 사진을 찍으면 글자를 자동으로 가져와요."></textarea>
@@ -882,9 +885,32 @@ $('cropOk').onclick = async () => {
   finally { $('cropOk').disabled = false; }
 };
 
+// 휴대폰 사진(1,200만 화소 이상)은 너무 커서 느려요 → 긴 변 3000px로 줄이고, 사진 방향(세로/가로)도 바로잡아요
+async function photoToUrl(file) {
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const k = Math.min(1, 3000 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
+    return await new Promise(res => c.toBlob(b => res(URL.createObjectURL(b)), 'image/jpeg', 0.92));
+  } catch { return URL.createObjectURL(file); }
+}
+async function pickPhoto(e) {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  $('ocrStatus').textContent = '사진 여는 중…';
+  openCrop(await photoToUrl(f));            // 바로 '본문 영역 잡기' 화면으로
+  $('ocrStatus').textContent = '';
+}
+const isPhone = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 $('ocrFile').onclick = () => { OCR.preload(); $('ocrInput').click(); };
-$('ocrInput').onchange = e => { const f = e.target.files[0]; if (f) openCrop(URL.createObjectURL(f)); e.target.value = ''; };
+$('ocrInput').onchange = pickPhoto;
+$('ocrCamInput').onchange = pickPhoto;
 $('ocrCam').onclick = () => {
+  OCR.preload();
+  // 휴대폰·태블릿: 뒤쪽 카메라로 책을 찍어요 (녹화용 셀카 카메라와 따로)
+  if (isPhone) { $('ocrCamInput').click(); return; }
+  // 컴퓨터: 지금 켜져 있는 웹캠 화면을 한 장 찍어요
   const v = $('preview');
   if (!stream || !v.videoWidth) { $('ocrStatus').textContent = '카메라가 켜진 뒤에 눌러 주세요.'; return; }
   const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
