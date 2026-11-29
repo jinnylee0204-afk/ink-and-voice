@@ -58,6 +58,10 @@
   tbody tr[data-key] { cursor: pointer; }
   tbody tr[data-key]:hover td { background: #eef1fa; }
   tr.active td { background: #fbf7b8 !important; }
+  .del-col { width: 1%; white-space: nowrap; text-align: right; }
+  .del-btn { border: 3px solid var(--ink); background: #fff; border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+  .del-btn:hover { background: #fde2e2; }
+  .del-btn.confirm { background: #d64545; border-color: #d64545; color: #fff; }
   td.empty { text-align: center; color: var(--muted); padding: 40px 10px; }
   .status { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; white-space: nowrap; }
   .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--ink); display: inline-block; }
@@ -79,6 +83,7 @@
   .pill { border: 4px solid var(--ink); background: #fff; border-radius: 999px; padding: 8px 18px; cursor: pointer; font-size: 15px; }
   .pill.primary { background: var(--indigo); color: #fff; border-color: var(--indigo); }
   .pill:disabled { opacity: .4; cursor: default; }
+  a.pill { display: inline-block; color: var(--ink); text-decoration: none; }
   .saved { font-size: 13px; color: var(--blue); }
   .placeholder { color: var(--muted); text-align: center; padding: 40px 10px; font-size: 15px; line-height: 1.8; }
   .note { font-size: 12px; color: var(--muted); line-height: 1.6; }
@@ -115,7 +120,7 @@
     </div>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>학생</th><th>Date</th><th>Title</th><th>상태</th></tr></thead>
+        <thead><tr><th>학생</th><th>Date</th><th>Title</th><th>상태</th><th class="del-col"></th></tr></thead>
         <tbody id="tbody"></tbody>
       </table>
     </div>
@@ -140,7 +145,10 @@ const DB = (() => {
   });
   return { get: async k => { const db = await open();
     return new Promise((res, rej) => { const q = db.transaction('videos').objectStore('videos').get(k);
-      q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); } };
+      q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); },
+    del: async k => { const db = await open();
+    return new Promise((res, rej) => { const t = db.transaction('videos', 'readwrite'); t.objectStore('videos').delete(k);
+      t.oncomplete = () => res(); t.onerror = () => rej(t.error); }); } };
 })();
 const recs = {
   get(sid) { try { return JSON.parse(localStorage.getItem(`${sid}:records`)) || []; } catch { return []; } },
@@ -188,10 +196,29 @@ function renderTable() {
     <tr data-key="${esc(key)}" class="${key === selKey ? 'active' : ''}">
       <td>${esc(Auth.label(s))}</td><td>${esc(r.date)}</td><td>${esc(r.title)}</td>
       <td><span class="status ${r.feedback ? 'done' : ''}"><i class="dot"></i>${r.feedback ? 'Completed' : 'Waiting'}</span></td>
+      <td class="del-col"><button class="del-btn" data-del="${esc(key)}" title="이 녹음 삭제">🗑 삭제</button></td>
     </tr>`).join('')
-    : `<tr><td colspan="4" class="empty">${filter === 'wait' ? '피드백을 기다리는 녹음이 없어요 🎉' : '녹음이 없어요.'}</td></tr>`;
+    : `<tr><td colspan="5" class="empty">${filter === 'wait' ? '피드백을 기다리는 녹음이 없어요 🎉' : '녹음이 없어요.'}</td></tr>`;
 }
-$('tbody').onclick = e => { const tr = e.target.closest('tr[data-key]'); if (tr) openReview(tr.dataset.key); };
+// 삭제: 실수로 지우지 않게 한 번 더 눌러야 지워져요 (3초 안에 '정말 삭제?'를 다시 누르기)
+async function removeRec(key) {
+  const [sid, rid] = key.split('|');
+  recs.set(sid, recs.get(sid).filter(x => x.id !== rid));
+  await DB.del(rid).catch(() => {});
+  if (selKey === key) closeReview();
+  renderAll();
+}
+$('tbody').onclick = e => {
+  const del = e.target.closest('[data-del]');
+  if (del) {
+    e.stopPropagation();
+    if (del.classList.contains('confirm')) { removeRec(del.dataset.del); return; }
+    del.classList.add('confirm'); del.textContent = '정말 삭제?';
+    setTimeout(() => { if (del.isConnected) { del.classList.remove('confirm'); del.textContent = '🗑 삭제'; } }, 3000);
+    return;
+  }
+  const tr = e.target.closest('tr[data-key]'); if (tr) openReview(tr.dataset.key);
+};
 $('tabs').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; filter = b.dataset.f;
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t === b)); renderTable(); };
 
@@ -206,6 +233,7 @@ async function openReview(key) {
     <h3>${esc(r.title)}</h3>
     <div class="meta">${esc(Auth.label(s))} · ${esc(s.id)} · ${esc(r.date)}</div>
     <video id="rvVideo" controls playsinline></video>
+    <div class="row" id="rvDlRow" hidden><a class="pill" id="rvDownload">⬇ 영상 다운로드</a></div>
     <div class="meta" id="rvNoVideo" hidden>이 브라우저에 영상 파일이 없어요.</div>
     ${r.script ? `<div class="script">${esc(r.script)}</div>` : ''}
     <div style="font-size:15px;letter-spacing:1px">FEEDBACK</div>
@@ -234,7 +262,15 @@ async function openReview(key) {
   if (videoUrl) URL.revokeObjectURL(videoUrl); videoUrl = null;
   const blob = await DB.get(rid).catch(() => null);
   if (selKey !== key) return;
-  if (blob) { videoUrl = URL.createObjectURL(blob); $('rvVideo').src = videoUrl; }
+  if (blob) {
+    videoUrl = URL.createObjectURL(blob); $('rvVideo').src = videoUrl;
+    // 파일 이름: 학생이름_날짜_제목.mp4 (형식은 브라우저가 녹화한 대로 mp4 또는 webm)
+    const ext = /mp4/.test(blob.type) ? 'mp4' : 'webm';
+    const safe = v => String(v || '').replace(/[\\/:*?"<>|\s]+/g, '_').replace(/^_+|_+$/g, '');
+    const a = $('rvDownload'); a.href = videoUrl;
+    a.download = [safe(s.name), safe(r.date.replace(/\.\s*/g, '-')), safe(r.title)].filter(Boolean).join('_') + '.' + ext;
+    $('rvDlRow').hidden = false;
+  }
   else { $('rvVideo').hidden = true; $('rvNoVideo').hidden = false; }
 }
 function closeReview() {

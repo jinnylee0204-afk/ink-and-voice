@@ -228,9 +228,18 @@ const FX = (() => {
     ctx.restore();
   }
 
+  // 우리 로고: 영상 오른쪽 위에 아주 작게 (투명 배경 PNG라 로고만 보여요). 녹화 파일에도 그대로 들어가요
+  const logo = new Image(); logo.src = 'logo-knowhow.png';
+  function drawLogo() {
+    if (!logo.complete || !logo.naturalWidth) return;
+    const W = canvas.width, H = canvas.height, w = Math.round(Math.min(W, H) * 0.13), h = w * logo.naturalHeight / logo.naturalWidth;
+    const m = Math.round(Math.min(W, H) * 0.03);
+    ctx.save(); ctx.globalAlpha = 0.92; ctx.drawImage(logo, W - w - m, m, w, h); ctx.restore();
+  }
+
   function loop() {
     if (!running) return;
-    if (video.readyState >= 2) { try { render(); } catch (e) { console.error('[FX]', e); } }
+    if (video.readyState >= 2) { try { render(); drawLogo(); } catch (e) { console.error('[FX]', e); } }
     raf = requestAnimationFrame(loop);
   }
 
