@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ink &amp; Voice 선생님</title>
-<script src="auth.js?v=20261128e"></script>
+<script src="auth.js?v=20261129a"></script>
 <script>{ const a = Auth.current(); if (!a) location.replace('login.html'); else if (a.role !== 'teacher') location.replace('index.html'); }</script>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -58,10 +58,13 @@
   tbody tr[data-key] { cursor: pointer; }
   tbody tr[data-key]:hover td { background: #eef1fa; }
   tr.active td { background: #fbf7b8 !important; }
-  .del-col { width: 1%; white-space: nowrap; text-align: right; }
-  .del-btn { border: 3px solid var(--ink); background: #fff; border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
-  .del-btn:hover { background: #fde2e2; }
-  .del-btn.confirm { background: #d64545; border-color: #d64545; color: #fff; }
+  td.sel, th.sel { width: 48px; text-align: center; }
+  .sel-box { width: 20px; height: 20px; accent-color: var(--indigo); cursor: pointer; vertical-align: middle; }
+  .tabs-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .trash-btn { border: 4px solid var(--ink); background: #fff; border-radius: 999px; padding: 2px 14px; font: inherit; font-size: 20px; cursor: pointer; white-space: nowrap; }
+  .trash-btn:hover:not(:disabled) { background: #fde2e2; }
+  .trash-btn:disabled { opacity: .55; cursor: default; }
+  .trash-btn.confirm { background: #d64545; border-color: #d64545; color: #fff; font-size: 15px; padding: 6px 14px; }
   td.empty { text-align: center; color: var(--muted); padding: 40px 10px; }
   .status { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; white-space: nowrap; }
   .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--ink); display: inline-block; }
@@ -113,14 +116,17 @@
 
   <main>
     <h2 class="section-title">SUBMISSIONS</h2>
-    <div class="tabs" id="tabs">
-      <button class="tab on" data-f="wait">피드백 대기</button>
-      <button class="tab" data-f="done">완료</button>
-      <button class="tab" data-f="all">전체</button>
+    <div class="tabs-row">
+      <div class="tabs" id="tabs">
+        <button class="tab on" data-f="wait">피드백 대기</button>
+        <button class="tab" data-f="done">완료</button>
+        <button class="tab" data-f="all">전체</button>
+      </div>
+      <button class="trash-btn" id="trashBtn" disabled title="체크한 녹음 삭제" aria-label="체크한 녹음 삭제">🗑️</button>
     </div>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>학생</th><th>Date</th><th>Title</th><th>상태</th><th class="del-col"></th></tr></thead>
+        <thead><tr><th>학생</th><th>Date</th><th>Title</th><th>상태</th><th class="sel"><input type="checkbox" class="sel-box" id="selAll" title="전체 선택" aria-label="전체 선택"></th></tr></thead>
         <tbody id="tbody"></tbody>
       </table>
     </div>
@@ -196,27 +202,41 @@ function renderTable() {
     <tr data-key="${esc(key)}" class="${key === selKey ? 'active' : ''}">
       <td>${esc(Auth.label(s))}</td><td>${esc(r.date)}</td><td>${esc(r.title)}</td>
       <td><span class="status ${r.feedback ? 'done' : ''}"><i class="dot"></i>${r.feedback ? 'Completed' : 'Waiting'}</span></td>
-      <td class="del-col"><button class="del-btn" data-del="${esc(key)}" title="이 녹음 삭제">🗑 삭제</button></td>
+      <td class="sel"><input type="checkbox" class="sel-box" data-sel="${esc(key)}" ${picked.has(key) ? 'checked' : ''} aria-label="선택"></td>
     </tr>`).join('')
     : `<tr><td colspan="5" class="empty">${filter === 'wait' ? '피드백을 기다리는 녹음이 없어요 🎉' : '녹음이 없어요.'}</td></tr>`;
+  shown = rows.map(x => x.key);
+  updateTrash();
 }
-// 삭제: 실수로 지우지 않게 한 번 더 눌러야 지워져요 (3초 안에 '정말 삭제?'를 다시 누르기)
-async function removeRec(key) {
-  const [sid, rid] = key.split('|');
-  recs.set(sid, recs.get(sid).filter(x => x.id !== rid));
-  await DB.del(rid).catch(() => {});
-  if (selKey === key) closeReview();
-  renderAll();
+// ---------- 체크한 녹음 지우기 (위 🗑️ 버튼) ----------
+const picked = new Set();
+let shown = [], trashTimer;
+function updateTrash() {
+  const all = new Set(allRows().map(x => x.key));
+  [...picked].forEach(k => { if (!all.has(k)) picked.delete(k); });
+  const b = $('trashBtn'); b.disabled = !picked.size; b.classList.remove('confirm'); b.textContent = '🗑️'; clearTimeout(trashTimer);
+  const n = shown.filter(k => picked.has(k)).length;
+  $('selAll').checked = shown.length > 0 && n === shown.length; $('selAll').indeterminate = n > 0 && n < shown.length;
 }
-$('tbody').onclick = e => {
-  const del = e.target.closest('[data-del]');
-  if (del) {
-    e.stopPropagation();
-    if (del.classList.contains('confirm')) { removeRec(del.dataset.del); return; }
-    del.classList.add('confirm'); del.textContent = '정말 삭제?';
-    setTimeout(() => { if (del.isConnected) { del.classList.remove('confirm'); del.textContent = '🗑 삭제'; } }, 3000);
-    return;
+$('selAll').onchange = e => { shown.forEach(k => e.target.checked ? picked.add(k) : picked.delete(k)); renderTable(); };
+// 실수로 지우지 않게: 한 번 누르면 'N개 삭제?'로 바뀌고, 3초 안에 다시 눌러야 지워져요
+$('trashBtn').onclick = async () => {
+  const b = $('trashBtn'); if (!picked.size) return;
+  if (!b.classList.contains('confirm')) {
+    b.classList.add('confirm'); b.textContent = `${picked.size}개 삭제?`;
+    trashTimer = setTimeout(updateTrash, 3000); return;
   }
+  const keys = [...picked]; picked.clear();
+  for (const key of keys) {
+    const [sid, rid] = key.split('|');
+    recs.set(sid, recs.get(sid).filter(x => x.id !== rid));
+    await DB.del(rid).catch(() => {});
+  }
+  if (keys.includes(selKey)) closeReview();
+  renderAll();
+};
+$('tbody').onclick = e => {
+  if (e.target.dataset.sel) { const k = e.target.dataset.sel; e.target.checked ? picked.add(k) : picked.delete(k); updateTrash(); return; }
   const tr = e.target.closest('tr[data-key]'); if (tr) openReview(tr.dataset.key);
 };
 $('tabs').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; filter = b.dataset.f;

@@ -4,16 +4,18 @@
 const ACCOUNTS = [
   { id: 'teacher', pw: 'teacher1234', role: 'teacher', name: 'Teacher' },
   // name = 영어 이름(크게 보여요), nameKo = 한국 이름
-  { id: 'bomi', pw: 'bomi1234', role: 'student', name: 'Bomi', nameKo: '보미', school: '초등', grade: 2, advisor: 'Teacher' },
   { id: 'demo', pw: '0000', role: 'student', name: 'Demo', nameKo: '데모', school: '초등', grade: 3, advisor: 'Teacher' },
 ];
 
 // 회원가입한 학생 (지금은 이 브라우저에만 저장돼요 — 서버가 생기면 서버로 옮겨야 해요)
 const REG_KEY = 'accounts:registered';
 const readRegistered = () => { try { return JSON.parse(localStorage.getItem(REG_KEY)) || []; } catch { return []; } };
+// 선생님이 삭제한 기본(테스트) 계정 아이디 — 위 ACCOUNTS 목록에서 빼고 보여줘요
+const DEL_KEY = 'accounts:deleted';
+const readDeleted = () => { try { return JSON.parse(localStorage.getItem(DEL_KEY)) || []; } catch { return []; } };
 
 const Auth = {
-  all() { return [...ACCOUNTS, ...readRegistered()]; },
+  all() { const del = new Set(readDeleted()); return [...ACCOUNTS.filter(a => !del.has(a.id)), ...readRegistered()]; },
   current() {
     try {
       const id = sessionStorage.getItem('loginId') || localStorage.getItem('loginId');
@@ -35,6 +37,26 @@ const Auth = {
     Object.assign(acc, changes); localStorage.setItem(REG_KEY, JSON.stringify(list)); return true;
   },
   removeRegistered(id) { localStorage.setItem(REG_KEY, JSON.stringify(readRegistered().filter(a => a.id !== id))); },
+  // 회원 완전 삭제 (선생님만): 계정 + 녹음 기록 + 영상 파일 + 프로필 설정을 모두 지워요
+  async removeMember(id) {
+    const me = this.current(); if (!me || me.role !== 'teacher') return false;
+    const acc = this.all().find(a => a.id === id); if (!acc || acc.role !== 'student') return false;
+    let recIds = [];
+    try { recIds = (JSON.parse(localStorage.getItem(`${id}:records`)) || []).map(r => r.id); } catch {}
+    if (readRegistered().some(a => a.id === id)) this.removeRegistered(id);
+    if (ACCOUNTS.some(a => a.id === id)) localStorage.setItem(DEL_KEY, JSON.stringify([...new Set([...readDeleted(), id])]));
+    Object.keys(localStorage).filter(k => k.startsWith(`${id}:`) || k.startsWith(`profile:${id}:`)).forEach(k => localStorage.removeItem(k));
+    if (recIds.length) await new Promise(res => {
+      try {
+        const r = indexedDB.open('reading-rec', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('videos');
+        r.onsuccess = () => { const t = r.result.transaction('videos', 'readwrite'); recIds.forEach(k => t.objectStore('videos').delete(k));
+          t.oncomplete = t.onerror = () => { r.result.close(); res(); }; };
+        r.onerror = () => res();
+      } catch { res(); }
+    });
+    return true;
+  },
   home(acc) { return acc && acc.role === 'teacher' ? 'teacher.html' : 'index.html'; },
   exists(id) { return this.all().some(a => a.id === id.trim().toLowerCase()); },
   register(info) {

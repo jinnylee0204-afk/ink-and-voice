@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ink &amp; Voice 회원 관리</title>
-<script src="auth.js?v=20261128e"></script>
+<script src="auth.js?v=20261129a"></script>
 <script>{ const a = Auth.current(); if (!a) location.replace('login.html'); else if (a.role !== 'teacher') location.replace('index.html'); }</script>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -152,23 +152,24 @@ function render() {
       <td>${m.isTest ? '-' : `<span class="tag ${m.marketing ? 'yes' : 'no'}">${m.marketing ? '동의' : '미동의'}</span>`}</td>
       <td class="num">${fmtDate(m.joinedAt)}</td>
       <td class="num">${m.recs}</td>
-      <td>${m.isTest ? '' : `<button class="pill sm" data-act="mkt">${m.marketing ? '수신 거부 처리' : '동의 처리'}</button>
-        <button class="pill sm red" data-act="del">삭제</button>`}</td>
+      <td>${m.isTest ? '' : `<button class="pill sm" data-act="mkt">${m.marketing ? '수신 거부 처리' : '동의 처리'}</button>`}
+        <button class="pill sm red" data-act="del">삭제</button></td>
     </tr>`).join('')
     : '<tr><td colspan="9" class="empty">조건에 맞는 학생이 없어요.</td></tr>';
 }
 
-$('tbody').onclick = e => {
+$('tbody').onclick = async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
-  const id = b.closest('tr').dataset.id, m = Auth.registered().find(a => a.id === id); if (!m) return;
+  const id = b.closest('tr').dataset.id, m = Auth.students().find(a => a.id === id); if (!m) return;
   if (b.dataset.act === 'mkt') {
     const on = !m.marketing;
     if (on && !confirm(`${m.name} 학생이 홍보 메일 수신에 직접 동의했나요?\n(동의 없이 보내면 법 위반이에요)`)) return;
     Auth.updateRegistered(id, { marketing: on, marketingAt: new Date().toISOString() });
     flash(on ? `${m.name}: 수신 동의로 바꿨어요.` : `${m.name}: 수신 거부로 바꿨어요. 앞으로 홍보 메일 목록에서 빠져요.`);
   } else if (b.dataset.act === 'del') {
-    if (!confirm(`${m.name}(${id}) 회원을 삭제할까요? 되돌릴 수 없어요.`)) return;
-    Auth.removeRegistered(id); flash(`${m.name} 회원을 삭제했어요.`);
+    if (!confirm(`${m.name}(${id}) 회원을 완전히 삭제할까요?\n계정·녹음 기록·영상이 모두 지워지고 되돌릴 수 없어요.`)) return;
+    b.disabled = true;
+    flash(await Auth.removeMember(id) ? `${m.name} 회원을 완전히 삭제했어요.` : '삭제하지 못했어요. 선생님 계정으로 로그인했는지 확인해 주세요.');
   }
   render();
 };
