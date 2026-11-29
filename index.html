@@ -13,6 +13,7 @@
     --ink: #111; --blue: #2a6bbf; --red: #e3161b; --person: #5590cc;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Noto Serif KR", "Times New Roman", serif; }
   button { font: inherit; }
 
@@ -97,6 +98,38 @@
   .empty td { text-align: center; color: #4a5470; font-size: 15px; }
 
   /* 오른쪽: 결과 */
+  .new-tag { display: inline-block; margin-left: 6px; background: var(--red); color: #fff; font-size: 11px; letter-spacing: 1px; border-radius: 999px; padding: 2px 7px; vertical-align: middle; }
+  /* 결과 화면 (전체 화면) */
+  body.rs-open { overflow: hidden; }
+  #feedback { position: fixed; inset: 0; z-index: 30; background: var(--bg); display: flex; flex-direction: column; gap: 14px; padding: 18px 28px 22px; }
+  .rs-top { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  .rs-title { flex: 1; min-width: 180px; }
+  .rs-title h3 { margin: 0; font-size: 30px; font-weight: 400; color: var(--indigo); line-height: 1.2; }
+  .rs-meta { font-size: 14px; color: #4a5470; }
+  .rs-nav { display: flex; align-items: center; gap: 10px; }
+  .rs-count { font-size: 15px; min-width: 52px; text-align: center; font-variant-numeric: tabular-nums; }
+  .rs-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(320px, 1fr); gap: 22px; }
+  .rs-left { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  .rs-video { background: #000; border: 8px solid var(--ink); border-radius: 26px; overflow: hidden; }
+  .rs-video video { display: block; width: 100%; max-height: 62vh; background: #000; }
+  .rs-novideo { color: #dfe3ef; text-align: center; padding: 60px 16px; }
+  .rs-right { min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px; padding-right: 4px; }
+  .rs-card { background: var(--panel); border: 6px solid var(--indigo); border-radius: 24px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+  .rs-card.teacher { background: #fff; border-color: var(--blue); }
+  .rs-card.teacher.wait { background: var(--panel); border-color: #8d95b5; }
+  .rs-card.ai { border-style: dashed; border-color: #8d95b5; }
+  .rs-card.script { background: #fffdf3; border-color: var(--yellow); }
+  .rs-card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .rs-card-head small { color: #4a5470; font-size: 13px; }
+  .rs-badge { font-size: 15px; letter-spacing: 1px; color: var(--indigo); }
+  .rs-fb { font-size: 22px; line-height: 1.7; white-space: pre-wrap; color: #1d1f33; }
+  .rs-card.teacher.wait .rs-fb, .muted { color: #6a7290; font-size: 16px; }
+  .rs-script { font-size: 18px; line-height: 1.75; white-space: pre-wrap; color: #1d1f33; max-height: 40vh; overflow: auto; }
+  @media (max-width: 900px) {
+    #feedback { padding: 12px; overflow: auto; }
+    .rs-body { display: flex; flex-direction: column; } .rs-right { overflow: visible; }
+    .rs-title h3 { font-size: 22px; } .rs-fb { font-size: 19px; }
+  }
   .feedback-card { position: sticky; top: 24px; background: var(--panel); border: 10px solid var(--indigo); border-radius: 36px;
     padding: 22px; display: flex; flex-direction: column; gap: 12px; }
   .feedback-card h3 { margin: 0; font-size: 28px; font-weight: 400; color: var(--indigo); display: flex; justify-content: space-between; align-items: center; }
@@ -420,7 +453,7 @@ function render() {
       <td class="date">${r.date}</td>
       <td>${esc(r.title)}</td>
       <td class="check"><button class="chk ${r.done ? 'on' : ''}" aria-label="완료 체크"></button></td>
-      <td class="fb"><i class="dot ${r.feedback ? 'blue' : ''}" title="${r.feedback ? 'Completed' : 'Waiting'}"></i></td>
+      <td class="fb"><i class="dot ${r.feedback ? 'blue' : ''}" title="${r.feedback ? 'Completed' : 'Waiting'}"></i>${r.feedback && r.feedbackSeenAt !== r.feedbackAt ? '<span class="new-tag">NEW</span>' : ''}</td>
     </tr>`);
   if (!records.length) rows.push(`<tr class="empty"><td colspan="5">아직 녹음이 없어요. 왼쪽 ‘녹음하기’를 눌러보세요.</td></tr>`);
   while (rows.length < MIN_ROWS) rows.push('<tr><td class="sel"></td><td></td><td></td><td class="check"><button class="chk" disabled aria-label="빈 칸"></button></td><td></td></tr>');
@@ -464,37 +497,75 @@ window.addEventListener('storage', e => {
   if (selectedId && records.some(r => r.id === selectedId)) openFeedback(selectedId); else closeFeedback();
 });
 
-// ---------- 결과 패널 ----------
+// ---------- 결과 화면 (전체 화면): 왼쪽 내 영상, 오른쪽 선생님 피드백 · AI 피드백 · 내가 읽은 대본 ----------
 let currentUrl;
 async function openFeedback(id) {
   selectedId = id; render();
-  const r = records.find(x => x.id === id);
-  $('app').classList.add('with-feedback');
-  const fb = $('feedback'); fb.hidden = false;
-  fb.innerHTML = `<div class="feedback-card">
-    <h3>결과 <button class="x" id="fbClose" aria-label="닫기">×</button></h3>
-    <div style="font-size:18px">${esc(r.title)} <span style="font-size:14px;color:#4a5470">· ${r.date}</span></div>
-    <video id="fbVideo" controls playsinline></video>
-    ${r.script ? `<div class="script">${esc(r.script)}</div>` : ''}
-    <div style="font-size:15px;letter-spacing:1px">FEEDBACK</div>
-    <div class="fb-text ${r.feedback ? '' : 'wait'}">${r.feedback ? esc(r.feedback) : '선생님이 아직 피드백을 남기지 않았어요.'}</div>
-    ${r.feedbackAt ? `<div style="font-size:12px;color:#4a5470;text-align:right">${esc(r.feedbackBy || 'Teacher')} · ${esc(r.feedbackAt)}</div>` : ''}
-    <div class="row">
-      <button class="pill" id="fbDown">다운로드</button>
-      <button class="pill red" id="fbDel">삭제</button>
-    </div></div>`;
-  const blob = await DB.get(id);
+  const r = records.find(x => x.id === id); if (!r) { closeFeedback(); return; }
+  const i = records.findIndex(x => x.id === id);
+  // 새 피드백을 봤다고 표시 (표의 NEW 표시가 사라져요)
+  if (r.feedback && r.feedbackSeenAt !== r.feedbackAt) { r.feedbackSeenAt = r.feedbackAt; store.set('records', records); render(); }
+  const fb = $('feedback'); fb.hidden = false; document.body.classList.add('rs-open');
+  fb.innerHTML = `
+    <header class="rs-top">
+      <button class="pill" id="fbClose" title="목록으로 (Esc)">← 목록</button>
+      <div class="rs-title"><h3>${esc(r.title)}</h3><div class="rs-meta">${esc(r.date)} 녹음</div></div>
+      <div class="rs-nav">
+        <button class="pill" id="fbPrev" ${i <= 0 ? 'disabled' : ''}>‹ 이전</button>
+        <span class="rs-count">${i + 1} / ${records.length}</span>
+        <button class="pill" id="fbNext" ${i >= records.length - 1 ? 'disabled' : ''}>다음 ›</button>
+      </div>
+    </header>
+    <div class="rs-body">
+      <section class="rs-left">
+        <div class="rs-video"><video id="fbVideo" controls playsinline></video>
+          <div class="rs-novideo" id="fbNoVideo" hidden>이 브라우저에 영상 파일이 없어요.</div></div>
+        <div class="row">
+          <button class="pill" id="fbDown">⬇ 다운로드</button>
+          <button class="pill red" id="fbDel">삭제</button>
+        </div>
+      </section>
+      <section class="rs-right">
+        <article class="rs-card teacher ${r.feedback ? '' : 'wait'}">
+          <div class="rs-card-head"><span class="rs-badge">👩‍🏫 선생님 피드백</span>
+            ${r.feedbackAt ? `<small>${esc(r.feedbackBy || 'Teacher')} · ${esc(r.feedbackAt)}</small>` : ''}</div>
+          <div class="rs-fb">${r.feedback ? esc(r.feedback) : '선생님이 아직 피드백을 남기지 않았어요.<br><small>피드백이 오면 목록의 Feedback 칸이 파란 점으로 바뀌어요.</small>'}</div>
+        </article>
+        <article class="rs-card ai">
+          <div class="rs-card-head"><span class="rs-badge">🤖 AI 피드백</span><small>준비 중</small></div>
+          <div class="rs-fb muted">AI 선생님의 읽기 피드백은 아직 준비 중이에요.</div>
+        </article>
+        <article class="rs-card script">
+          <div class="rs-card-head"><span class="rs-badge">📖 내가 읽은 대본</span></div>
+          <div class="rs-script">${r.script ? esc(r.script) : '<span class="muted">저장된 대본이 없어요.</span>'}</div>
+        </article>
+      </section>
+    </div>`;
+  const blob = await DB.get(id).catch(() => null);
+  if (selectedId !== id) return;
   if (currentUrl) URL.revokeObjectURL(currentUrl);
   currentUrl = null;
   if (blob) { currentUrl = URL.createObjectURL(blob); $('fbVideo').src = currentUrl; }
+  else { $('fbVideo').hidden = true; $('fbNoVideo').hidden = false; $('fbDown').disabled = true; }
   $('fbClose').onclick = closeFeedback;
+  $('fbPrev').onclick = () => records[i - 1] && openFeedback(records[i - 1].id);
+  $('fbNext').onclick = () => records[i + 1] && openFeedback(records[i + 1].id);
   $('fbDown').onclick = () => { if (!blob) return; const a = document.createElement('a');
     a.href = currentUrl; a.download = `${r.date}_${r.title}.${blob.type.includes('mp4') ? 'mp4' : 'webm'}`; a.click(); };
   $('fbDel').onclick = async () => {
     if (!confirm('이 녹음을 삭제할까요?')) return;
     records = records.filter(x => x.id !== id); await DB.del(id); closeFeedback(); save(); };
 }
-function closeFeedback() { selectedId = null; $('app').classList.remove('with-feedback'); $('feedback').hidden = true; $('feedback').innerHTML = ''; render(); }
+function closeFeedback() {
+  selectedId = null; if (currentUrl) URL.revokeObjectURL(currentUrl); currentUrl = null;
+  $('feedback').hidden = true; $('feedback').innerHTML = ''; document.body.classList.remove('rs-open'); render();
+}
+document.addEventListener('keydown', e => {
+  if ($('feedback').hidden) return;
+  if (e.key === 'Escape') closeFeedback();
+  else if (e.key === 'ArrowLeft' && !$('fbPrev')?.disabled) $('fbPrev')?.click();
+  else if (e.key === 'ArrowRight' && !$('fbNext')?.disabled) $('fbNext')?.click();
+});
 
 // ---------- 녹음 ----------
 let stream, recorder, chunks = [], lastBlob, tick, scrollRaf, startAt;
