@@ -11,6 +11,7 @@
   :root { --bg: #7fa9db; --yellow: #ddd400; --indigo: #3f4194; --panel: #dfe3ef; --head: #bcd9f2;
     --ink: #111; --blue: #2a6bbf; --red: #e3161b; --muted: #4a5470; }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Noto Serif KR", "Times New Roman", serif; }
   button, textarea, input, select { font: inherit; }
 
@@ -31,7 +32,7 @@
   .nav a.on { border-color: var(--indigo); color: var(--indigo); font-weight: 600; }
   .nav a:hover { border-color: var(--ink); }
 
-  .app { display: grid; grid-template-columns: 280px 1fr 380px; gap: 32px; padding: 24px 40px 40px; align-items: start; }
+  .app { display: grid; grid-template-columns: 280px 1fr; gap: 32px; padding: 24px 40px 40px; align-items: start; }
   .section-title { margin: 0 0 12px; font-size: 28px; font-weight: 400; color: var(--yellow); }
 
   /* 학생 목록 */
@@ -70,15 +71,42 @@
   .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--ink); display: inline-block; }
   .status.done { color: var(--blue); } .status.done .dot { background: var(--blue); }
 
-  /* 리뷰 카드 */
-  .review { position: sticky; top: 24px; background: var(--panel); border: 10px solid var(--indigo); border-radius: 36px; padding: 22px;
-    display: flex; flex-direction: column; gap: 12px; }
-  .review h3 { margin: 0; font-size: 26px; font-weight: 400; color: var(--indigo); }
-  .review .meta { font-size: 14px; color: var(--muted); }
-  .review video { width: 100%; border-radius: 18px; background: #000; border: 4px solid var(--ink); }
-  .review .script { font-size: 14px; white-space: pre-wrap; max-height: 140px; overflow: auto; background: #fff;
-    border: 3px solid var(--ink); border-radius: 14px; padding: 10px 12px; }
-  .review textarea { width: 100%; min-height: 140px; resize: vertical; padding: 12px; border: 3px solid var(--ink); border-radius: 14px; font-size: 15px; line-height: 1.6; }
+  .has-script { font-size: 13px; }
+  /* 리뷰 화면 (전체 화면) */
+  body.rv-open { overflow: hidden; }
+  .rv-screen { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: flex; flex-direction: column; padding: 18px 28px 22px; gap: 14px; }
+  .rv-screen[hidden] { display: none; }
+  .rv-top { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  .rv-title { flex: 1; min-width: 200px; }
+  .rv-title h3 { margin: 0; font-size: 28px; font-weight: 400; color: var(--indigo); line-height: 1.2; }
+  .rv-title .meta { font-size: 14px; color: var(--muted); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 2px; }
+  .rv-nav { display: flex; align-items: center; gap: 10px; }
+  .rv-count { font-variant-numeric: tabular-nums; font-size: 15px; min-width: 52px; text-align: center; }
+  .rv-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr); gap: 22px; }
+  .rv-left { min-height: 0; display: flex; flex-direction: column; gap: 12px; overflow: auto; }
+  .rv-video-wrap { background: #000; border: 8px solid var(--ink); border-radius: 26px; overflow: hidden; position: relative; flex: none; }
+  .rv-video-wrap video { display: block; width: 100%; max-height: 52vh; background: #000; }
+  .rv-novideo { color: #dfe3ef; text-align: center; padding: 60px 16px; font-size: 16px; line-height: 1.8; }
+  .rv-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .rv-label { font-size: 14px; letter-spacing: 1px; color: var(--indigo); }
+  .seg { display: inline-flex; border: 3px solid var(--indigo); border-radius: 999px; overflow: hidden; background: #fff; }
+  .seg button { border: 0; background: none; padding: 5px 12px; cursor: pointer; font-size: 14px; color: var(--indigo); }
+  .seg button + button { border-left: 2px solid var(--indigo); }
+  .seg button.on { background: var(--indigo); color: #fff; }
+  .rv-tools .pill { margin-left: auto; }
+  .rv-feedback { background: var(--panel); border: 6px solid var(--indigo); border-radius: 24px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .rv-feedback textarea { width: 100%; min-height: 110px; resize: vertical; padding: 12px; border: 3px solid var(--ink); border-radius: 14px; font-size: 15px; line-height: 1.6; }
+  .rv-script { min-height: 0; display: flex; flex-direction: column; background: #fffdf3; border: 8px solid var(--yellow); border-radius: 26px; overflow: hidden; }
+  .rv-script-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 18px; border-bottom: 3px dashed #e5dc8a; }
+  .rv-script-head small { color: var(--muted); }
+  .rv-script-text { flex: 1; overflow: auto; padding: 18px 22px 28px; white-space: pre-wrap; line-height: 1.75; font-size: 22px; color: #1d1f33; }
+  .rv-script-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--muted); padding: 30px; line-height: 1.8; }
+  @media (max-width: 900px) {
+    .rv-screen { padding: 12px; overflow: auto; }
+    .rv-body { display: flex; flex-direction: column; }
+    .rv-left { overflow: visible; } .rv-script { min-height: 50vh; }
+    .rv-title h3 { font-size: 22px; }
+  }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip { border: 2px solid var(--indigo); background: #fff; color: var(--indigo); border-radius: 999px; padding: 4px 10px; font-size: 13px; cursor: pointer; }
   .chip:hover { background: var(--indigo); color: #fff; }
@@ -91,7 +119,7 @@
   .placeholder { color: var(--muted); text-align: center; padding: 40px 10px; font-size: 15px; line-height: 1.8; }
   .note { font-size: 12px; color: var(--muted); line-height: 1.6; }
 
-  @media (max-width: 1100px) { .app { grid-template-columns: 1fr; } .review { position: static; } }
+  @media (max-width: 1100px) { .app { grid-template-columns: 1fr; } }
   @media (max-width: 640px) {
     .topbar { padding: 16px 16px 0; } .app { padding: 16px; gap: 20px; }
     .logo { font-size: 36px; } .brand-logo { height: 48px; border-radius: 12px; } .brand { gap: 10px; }
@@ -133,8 +161,10 @@
     <p class="note">※ 지금은 녹음이 학생 브라우저에 저장돼요. 같은 컴퓨터·같은 브라우저에서 학생이 올린 녹음만 여기에 보여요.</p>
   </main>
 
-  <section class="review" id="review"><div class="placeholder">왼쪽 목록에서 녹음을 고르면<br>여기서 보고 피드백을 남길 수 있어요.</div></section>
 </div>
+
+<!-- 리뷰 화면: 녹음을 누르면 화면 전체로 열려요 -->
+<div class="rv-screen" id="review" hidden role="dialog" aria-modal="true" aria-label="녹음 리뷰"></div>
 
 <script>
 const me = Auth.current();
@@ -200,7 +230,7 @@ function renderTable() {
     (filter === 'all' || (filter === 'wait' ? !x.r.feedback : !!x.r.feedback)));
   $('tbody').innerHTML = rows.length ? rows.map(({ s, r, key }) => `
     <tr data-key="${esc(key)}" class="${key === selKey ? 'active' : ''}">
-      <td>${esc(Auth.label(s))}</td><td>${esc(r.date)}</td><td>${esc(r.title)}</td>
+      <td>${esc(Auth.label(s))}</td><td>${esc(r.date)}</td><td>${esc(r.title)}${r.script ? ' <span class="has-script" title="대본 있음">📄</span>' : ''}</td>
       <td><span class="status ${r.feedback ? 'done' : ''}"><i class="dot"></i>${r.feedback ? 'Completed' : 'Waiting'}</span></td>
       <td class="sel"><input type="checkbox" class="sel-box" data-sel="${esc(key)}" ${picked.has(key) ? 'checked' : ''} aria-label="선택"></td>
     </tr>`).join('')
@@ -244,40 +274,92 @@ $('tabs').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) retur
 
 const PHRASES = ['Great job! 👏', '발음이 아주 또렷해요.', '목소리가 조금 더 크면 좋겠어요.', '천천히, 끊어 읽기를 연습해 봐요.', '억양(intonation)이 자연스러워요.', '다음엔 표정과 감정을 더 넣어 볼까요?'];
 
-async function openReview(key) {
+// ---------- 리뷰 화면 (전체 화면): 왼쪽 영상+피드백, 오른쪽 학생이 읽은 대본 ----------
+let navList = [];                    // 리뷰를 연 순간의 목록 — 이전/다음 이동용 (피드백 저장으로 목록이 바뀌어도 순서 유지)
+const fmtNow = () => { const d = new Date(), p = n => String(n).padStart(2, '0');
+  return `${d.getMonth()+1}. ${p(d.getDate())}. ${String(d.getFullYear()).slice(2)} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+const scriptSize = { get: () => +localStorage.getItem('teacher:scriptSize') || 22, set: v => localStorage.setItem('teacher:scriptSize', v) };
+
+async function openReview(key, keepNav) {
+  if (!keepNav) navList = shown.slice();
+  if (!navList.includes(key)) navList = [key];
   selKey = key; renderTable();
   const [sid, rid] = key.split('|');
   const s = students.find(x => x.id === sid), r = recs.get(sid).find(x => x.id === rid);
   if (!r) { closeReview(); return; }
-  $('review').innerHTML = `
-    <h3>${esc(r.title)}</h3>
-    <div class="meta">${esc(Auth.label(s))} · ${esc(s.id)} · ${esc(r.date)}</div>
-    <video id="rvVideo" controls playsinline></video>
-    <div class="row" id="rvDlRow" hidden><a class="pill" id="rvDownload">⬇ 영상 다운로드</a></div>
-    <div class="meta" id="rvNoVideo" hidden>이 브라우저에 영상 파일이 없어요.</div>
-    ${r.script ? `<div class="script">${esc(r.script)}</div>` : ''}
-    <div style="font-size:15px;letter-spacing:1px">FEEDBACK</div>
-    <div class="chips">${PHRASES.map(p => `<button class="chip">${esc(p)}</button>`).join('')}</div>
-    <textarea id="fbText" placeholder="학생에게 남길 피드백을 적어 주세요.">${esc(r.feedback || '')}</textarea>
-    <div class="row">
-      <button class="pill primary" id="fbSave">피드백 저장</button>
-      ${r.feedback ? '<button class="pill" id="fbClear">피드백 지우기</button>' : ''}
-      <button class="pill" id="rvClose">닫기</button>
-      <span class="saved" id="fbMsg">${r.feedbackAt ? `마지막 저장 ${esc(r.feedbackAt)}` : ''}</span>
+  const i = navList.indexOf(key), words = (r.script || '').trim().split(/\s+/).filter(Boolean).length;
+  const rv = $('review');
+  rv.innerHTML = `
+    <header class="rv-top">
+      <button class="pill" id="rvBack" title="목록으로 (Esc)">← 목록</button>
+      <div class="rv-title">
+        <h3>${esc(r.title)}</h3>
+        <div class="meta">${esc(Auth.label(s))} · ${esc(s.id)}${Auth.gradeText(s) ? ' · ' + esc(Auth.gradeText(s)) : ''} · ${esc(r.date)}
+          <span class="status ${r.feedback ? 'done' : ''}"><i class="dot"></i>${r.feedback ? 'Completed' : 'Waiting'}</span></div>
+      </div>
+      <div class="rv-nav">
+        <button class="pill" id="rvPrev" ${i <= 0 ? 'disabled' : ''} title="이전 녹음 (←)">‹ 이전</button>
+        <span class="rv-count">${i + 1} / ${navList.length}</span>
+        <button class="pill" id="rvNext" ${i >= navList.length - 1 ? 'disabled' : ''} title="다음 녹음 (→)">다음 ›</button>
+      </div>
+    </header>
+    <div class="rv-body">
+      <section class="rv-left">
+        <div class="rv-video-wrap">
+          <video id="rvVideo" controls playsinline></video>
+          <div class="rv-novideo" id="rvNoVideo" hidden>이 브라우저에 영상 파일이 없어요.<br><small>녹음은 학생이 녹화한 브라우저에만 저장돼요.</small></div>
+        </div>
+        <div class="rv-tools">
+          <span class="rv-label">재생 속도</span>
+          <div class="seg" id="rvSpeed">${[0.75, 1, 1.25].map(v => `<button data-rate="${v}" class="${v === 1 ? 'on' : ''}">${v}x</button>`).join('')}</div>
+          <a class="pill" id="rvDownload" hidden>⬇ 영상 다운로드</a>
+        </div>
+        <div class="rv-feedback">
+          <div class="rv-label">FEEDBACK</div>
+          <div class="chips">${PHRASES.map(p => `<button class="chip">${esc(p)}</button>`).join('')}</div>
+          <textarea id="fbText" placeholder="학생에게 남길 피드백을 적어 주세요. (Ctrl/⌘ + Enter로 저장)">${esc(r.feedback || '')}</textarea>
+          <div class="row">
+            <button class="pill primary" id="fbSave">피드백 저장</button>
+            ${i < navList.length - 1 ? '<button class="pill primary" id="fbSaveNext">저장하고 다음 ›</button>' : ''}
+            ${r.feedback ? '<button class="pill" id="fbClear">피드백 지우기</button>' : ''}
+            <span class="saved" id="fbMsg">${r.feedbackAt ? `마지막 저장 ${esc(r.feedbackAt)}` : ''}</span>
+          </div>
+        </div>
+      </section>
+      <section class="rv-script">
+        <div class="rv-script-head">
+          <div><span class="rv-label">학생이 읽은 대본</span>${words ? `<small> · ${words} words</small>` : ''}</div>
+          <div class="seg" title="글자 크기"><button id="fsDown" aria-label="글자 작게">A−</button><button id="fsUp" aria-label="글자 크게">A+</button></div>
+        </div>
+        ${r.script ? `<div class="rv-script-text" id="rvScript">${esc(r.script)}</div>`
+          : '<div class="rv-script-empty"><div>이 녹음에는 저장된 대본이 없어요.</div><small>학생이 대본 칸을 비워 두고 녹화했어요.</small></div>'}
+      </section>
     </div>`;
-  $('review').querySelector('.chips').onclick = e => {
+  rv.hidden = false; document.body.classList.add('rv-open');
+  const applySize = () => { const el = $('rvScript'); if (el) el.style.fontSize = scriptSize.get() + 'px'; };
+  applySize();
+  $('fsDown').onclick = () => { scriptSize.set(Math.max(14, scriptSize.get() - 2)); applySize(); };
+  $('fsUp').onclick = () => { scriptSize.set(Math.min(40, scriptSize.get() + 2)); applySize(); };
+  rv.querySelector('.chips').onclick = e => {
     if (!e.target.classList.contains('chip')) return;
     const t = $('fbText'); t.value = (t.value.trim() ? t.value.trim() + '\n' : '') + e.target.textContent; t.focus();
   };
   const write = text => {
-    const list = recs.get(sid), x = list.find(y => y.id === rid); if (!x) return;
-    const d = new Date();
-    x.feedback = text; x.feedbackBy = text ? me.name : ''; x.feedbackAt = text ? `${d.getMonth()+1}. ${String(d.getDate()).padStart(2,'0')}. ${String(d.getFullYear()).slice(2)} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}` : '';
-    recs.set(sid, list); renderAll(); openReview(key);
+    const list = recs.get(sid), x = list.find(y => y.id === rid); if (!x) return false;
+    x.feedback = text; x.feedbackBy = text ? me.name : ''; x.feedbackAt = text ? fmtNow() : '';
+    recs.set(sid, list); renderAll(); return true;
   };
-  $('fbSave').onclick = () => { const t = $('fbText').value.trim(); if (!t) { $('fbText').focus(); return; } write(t); };
-  if ($('fbClear')) $('fbClear').onclick = () => write('');
-  $('rvClose').onclick = closeReview;
+  const go = d => { const k = navList[navList.indexOf(key) + d]; if (k) openReview(k, true); };
+  const save = next => { const t = $('fbText').value.trim(); if (!t) { $('fbText').focus(); return; }
+    if (!write(t)) return; next && navList.indexOf(key) < navList.length - 1 ? go(1) : openReview(key, true); };
+  $('fbSave').onclick = () => save(false);
+  if ($('fbSaveNext')) $('fbSaveNext').onclick = () => save(true);
+  if ($('fbClear')) $('fbClear').onclick = () => { write(''); openReview(key, true); };
+  $('fbText').onkeydown = e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save(false); } };
+  $('rvBack').onclick = closeReview;
+  $('rvPrev').onclick = () => go(-1); $('rvNext').onclick = () => go(1);
+  $('rvSpeed').onclick = e => { const b = e.target.closest('[data-rate]'); if (!b) return;
+    $('rvVideo').playbackRate = +b.dataset.rate; $('rvSpeed').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
 
   if (videoUrl) URL.revokeObjectURL(videoUrl); videoUrl = null;
   const blob = await DB.get(rid).catch(() => null);
@@ -287,17 +369,24 @@ async function openReview(key) {
     // 파일 이름: 학생이름_날짜_제목.mp4 (형식은 브라우저가 녹화한 대로 mp4 또는 webm)
     const ext = /mp4/.test(blob.type) ? 'mp4' : 'webm';
     const safe = v => String(v || '').replace(/[\\/:*?"<>|\s]+/g, '_').replace(/^_+|_+$/g, '');
-    const a = $('rvDownload'); a.href = videoUrl;
+    const a = $('rvDownload'); a.href = videoUrl; a.hidden = false;
     a.download = [safe(s.name), safe(r.date.replace(/\.\s*/g, '-')), safe(r.title)].filter(Boolean).join('_') + '.' + ext;
-    $('rvDlRow').hidden = false;
-  }
-  else { $('rvVideo').hidden = true; $('rvNoVideo').hidden = false; }
+  } else { $('rvVideo').hidden = true; $('rvNoVideo').hidden = false; $('rvSpeed').hidden = true;
+    document.querySelectorAll('.rv-tools .rv-label').forEach(x => x.hidden = true); }
 }
 function closeReview() {
   selKey = null; if (videoUrl) URL.revokeObjectURL(videoUrl); videoUrl = null;
-  $('review').innerHTML = '<div class="placeholder">왼쪽 목록에서 녹음을 고르면<br>여기서 보고 피드백을 남길 수 있어요.</div>';
+  const rv = $('review'); rv.hidden = true; rv.innerHTML = ''; document.body.classList.remove('rv-open');
   renderTable();
 }
+// 키보드: Esc 닫기, ←/→ 이전·다음 (글 쓰는 중에는 무시)
+document.addEventListener('keydown', e => {
+  if ($('review').hidden) return;
+  if (e.key === 'Escape') { closeReview(); return; }
+  if (/^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName)) return;
+  if (e.key === 'ArrowLeft' && $('rvPrev') && !$('rvPrev').disabled) $('rvPrev').click();
+  if (e.key === 'ArrowRight' && $('rvNext') && !$('rvNext').disabled) $('rvNext').click();
+});
 function renderAll() { renderStudents(); renderTable(); }
 // 학생이 다른 탭에서 새로 녹음을 저장하면 바로 목록에 반영
 window.addEventListener('storage', e => { if (e.key && e.key.endsWith(':records')) renderAll(); });
