@@ -26,7 +26,7 @@
   .brand { display: flex; align-items: center; gap: 18px; }
   .brand-logo { height: 76px; width: auto;  }
   @media (max-width: 640px) { .brand { gap: 10px; } .brand-logo { height: 52px; border-radius: 12px; } }
-  .logout { background: none; border: 0; font-size: 22px; letter-spacing: 1px; cursor: pointer; color: var(--ink); align-self: flex-start; }
+  .logout { background: none; border: 0; font-size: 22px; letter-spacing: 1px; cursor: pointer; color: var(--ink); align-self: flex-start; white-space: nowrap; }
   .logout:hover { text-decoration: underline; }
 
   .app { display: grid; grid-template-columns: 400px 1fr; gap: 40px; padding: 24px 40px 40px; }
@@ -34,21 +34,23 @@
 
   /* 왼쪽: 프로필 */
   .side { display: flex; flex-direction: column; gap: 28px; }
-  .profile { display: grid; grid-template-columns: 1fr 1fr; background: var(--panel); border: 10px solid var(--yellow);
+  /* minmax(0,…): 큰 사진을 넣어도 사진 칸이 커져 이름 칸을 좁히지 않게 반반 고정 */
+  .profile { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); background: var(--panel); border: 10px solid var(--yellow);
     border-radius: 40px; overflow: hidden; }
   .avatar { border-right: 10px solid var(--yellow); display: flex; align-items: flex-end; justify-content: center;
     cursor: pointer; aspect-ratio: 1 / 1.15; overflow: hidden; }
   .avatar img { width: 100%; height: 100%; object-fit: cover; }
   .avatar svg { width: 90%; color: var(--person); }
-  .avatar-col { display: flex; flex-direction: column; border-right: 10px solid var(--yellow); }
+  .avatar-col { min-width: 0; display: flex; flex-direction: column; border-right: 10px solid var(--yellow); }
   .avatar-col .avatar { border-right: 0; flex: 1; }
   .pick-btn { border: 0; border-top: 4px solid var(--yellow); background: var(--indigo); color: #fff; padding: 10px 6px;
     font-size: 14px; letter-spacing: 1px; cursor: pointer; }
   .pick-btn:hover { filter: brightness(1.15); }
   .info { padding: 24px 16px; display: flex; flex-direction: column; justify-content: center; gap: 6px; min-width: 0; }
-  .info .name { font-size: 34px; font-weight: 700; letter-spacing: .5px; line-height: 1.15; overflow-wrap: anywhere; }
-  .info .name-ko { font-size: 16px; color: #4a5470; }
-  .info .school { font-size: 15px; margin-top: 10px; padding-top: 10px; border-top: 3px dashed #b9bfd6; }
+  /* 이름·학교는 글자 중간에서 끊지 않아요 (De/mo, 3/학년 처럼 쪼개지지 않게) */
+  .info .name { font-size: clamp(24px, 7.5vw, 34px); font-weight: 700; letter-spacing: .5px; line-height: 1.15; word-break: keep-all; overflow-wrap: break-word; }
+  .info .name-ko { font-size: 16px; color: #4a5470; word-break: keep-all; }
+  .info .school { word-break: keep-all; font-size: 15px; margin-top: 10px; padding-top: 10px; border-top: 3px dashed #b9bfd6; }
   .info .level { font-size: 12px; color: #4a5470; line-height: 1.6; margin-top: 4px; }
 
   /* 왼쪽: 녹음하기 */
@@ -162,7 +164,15 @@
   .modal.max .modal-box { width: 100vw; height: 100vh; max-height: none; border-radius: 0; grid-template-columns: 1.5fr 1fr; }
   .modal.max #stage { aspect-ratio: auto; height: calc(100vh - 190px); object-fit: contain; }
   .modal.max .prompter, .modal.max textarea#scriptInput { font-size: 32px; }
-  .modal #preview { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  /* 카메라 원본: 늘 화면 안(왼쪽 위 1px)에 둬요. 화면 밖으로 밀리면 휴대폰이 카메라를 멈춰 버려요 */
+  .modal #preview { position: fixed; top: 0; left: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  /* 대본을 보려고 아래로 내렸을 때 오른쪽 위에 뜨는 작은 내 모습 */
+  #miniStage { position: fixed; top: 12px; right: 12px; width: min(34vw, 180px); aspect-ratio: 4/3; object-fit: cover; z-index: 20;
+    border: 4px solid var(--ink); border-radius: 16px; background: #000; box-shadow: 0 6px 18px rgba(0,0,0,.35); display: none; pointer-events: none; }
+  #miniStage.show { display: block; }
+  #miniStage.rec { border-color: var(--red); }
+  .af-toggle { font-size: 13px; display: flex; align-items: center; gap: 6px; color: var(--ink); cursor: pointer; }
+  .af-toggle input { width: 18px; height: 18px; accent-color: var(--indigo); }
   #stage { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 26px; background: #000; border: 8px solid var(--ink); display: block; }
 
   /* 효과 패널 */
@@ -236,7 +246,12 @@
   }
   @media (max-width: 640px) {
     .topbar, .app { padding-left: 16px; padding-right: 16px; }
-    .logo { font-size: 40px; } .logout { font-size: 16px; }
+    /* 휴대폰: 로고 글자와 LOG-OUT이 두 줄로 쪼개지지 않게 한 줄로 */
+    .topbar { align-items: center; gap: 10px; }
+    .brand { min-width: 0; }
+    .logo { font-size: clamp(26px, 8vw, 40px); white-space: nowrap; }
+    .brand-logo { height: clamp(40px, 12vw, 52px); }
+    .logout { font-size: 14px; white-space: nowrap; align-self: center; flex: none; }
     table { font-size: 15px; } thead th { font-size: 16px; } th, td { padding: 10px 8px; }
     td.date { width: auto; } td.fb, th.fb { width: 90px; }
     .table-wrap { border-width: 8px; border-radius: 28px; }
@@ -319,6 +334,7 @@
         <div class="mic" id="micBox" title="마이크"><span>🎤</span><span class="mic-bar"><i id="micLevel"></i></span></div>
       </div>
       <canvas id="stage" width="640" height="480"></canvas>
+      <canvas id="miniStage" aria-hidden="true"></canvas>
       <div class="rec-row">
         <button class="icon-btn" id="camReset" title="초기화 — 처음부터 다시 읽거나, 화면에 내 모습이 안 보일 때 눌러요" aria-label="초기화">
           <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>
@@ -329,6 +345,7 @@
           <button class="pill" id="closeRec">닫기</button>
         </div>
       </div>
+      <label class="af-toggle" title="얼굴을 따라가며 영상 가운데에 맞춰요. 휴대폰을 조금 움직여도 얼굴이 가운데에 나와요"><input type="checkbox" id="autoFrame"> 🎯 얼굴 가운데 맞추기</label>
       <div class="mic-msg" id="micMsg"></div>
       <div class="cam-msg" id="camMsg" role="status"></div>
       <button class="fx-toggle" id="fxToggle" aria-expanded="false" aria-controls="fxPanel">🎨 영상 꾸미기 <span class="caret">▾</span></button>
@@ -392,7 +409,7 @@
 </div>
 
 <script src="effects.js?v=20261128e"></script>
-<script src="camera.js?v=20261129b"></script>
+<script src="camera.js?v=20261203a"></script>
 <script src="ocr.js?v=20261129a"></script>
 <script>
 const user = Auth.current();
@@ -635,6 +652,7 @@ $('openRec').onclick = async () => {
     $('preview').srcObject = stream;
     FX.start($('preview'), $('stage'), showFxStatus);
     stream.micStream = Mic.attach(stream);
+    Mini.start();
   } catch (err) { alert('카메라/마이크 권한이 필요해요: ' + err.message); }
 };
 // ---------- 초기화: 처음부터 다시 읽기 + 카메라 다시 켜기 ----------
@@ -680,7 +698,28 @@ $('maxRec').onclick = () => {
 // ---------- 효과 패널 (배경 / 머리띠 / 뽀샵) ----------
 Object.assign(FX.settings, store.get('fx', {}));
 if (FX.settings.bg === 'custom') FX.settings.bg = 'none';
-const saveFx = () => { const { bg, band, smooth, bright, glow, blush, hair } = FX.settings; store.set('fx', { bg: bg === 'custom' ? 'none' : bg, band, smooth, bright, glow, blush, hair }); };
+const saveFx = () => { const { bg, band, smooth, bright, glow, blush, hair, autoframe } = FX.settings; store.set('fx', { bg: bg === 'custom' ? 'none' : bg, band, smooth, bright, glow, blush, hair, autoframe }); };
+$('autoFrame').checked = FX.settings.autoframe !== false;
+$('autoFrame').onchange = e => { FX.settings.autoframe = e.target.checked; saveFx(); };
+
+// ---------- 작은 내 모습: 대본을 보려고 화면을 내려 큰 화면이 안 보이면 오른쪽 위에 작게 띄워요 ----------
+// 얼굴이 화면 안에 잘 나오는지 녹화 중에도 계속 확인할 수 있어요.
+const Mini = (() => {
+  const mini = $('miniStage'), stage = $('stage'), mctx = mini.getContext('2d');
+  let stageVisible = true, raf = 0;
+  new IntersectionObserver(([e]) => { stageVisible = e.intersectionRatio > 0.35; }, { threshold: [0, 0.35, 1] }).observe(stage);
+  const loop = () => {
+    const show = $('modal').classList.contains('open') && !stageVisible && !!stream;
+    mini.classList.toggle('show', show);
+    mini.classList.toggle('rec', recorder?.state === 'recording');
+    if (show && stage.width) {
+      if (mini.width !== stage.width || mini.height !== stage.height) { mini.width = stage.width; mini.height = stage.height; }
+      mctx.drawImage(stage, 0, 0);
+    }
+    raf = requestAnimationFrame(loop);
+  };
+  return { start() { cancelAnimationFrame(raf); loop(); }, stop() { cancelAnimationFrame(raf); mini.classList.remove('show'); } };
+})();
 function showFxStatus(s) {
   $('fxStatus').textContent = { loading: '배경·머리띠 기능 불러오는 중… (처음 한 번은 조금 걸려요)', ready: '',
     failed: '배경·머리띠 기능을 불러오지 못했어요. 인터넷 연결을 확인해 주세요. (뽀샵은 사용 가능)' }[s] || '';
@@ -874,7 +913,7 @@ $('saveBtn').onclick = async () => {
 function stopAll() {
   if (recorder?.state === 'recording') recorder.stop();
   stream?.getTracks().forEach(t => t.stop()); stream = null;
-  FX.stop(); Mic.end();
+  FX.stop(); Mic.end(); Mini.stop();
   clearInterval(tick); cancelAnimationFrame(scrollRaf);
 }
 function resetModal() {

@@ -30,6 +30,13 @@
   .nav a:hover { border-color: var(--ink); }
   .logout { background: none; border: 0; font-size: 22px; letter-spacing: 1px; cursor: pointer; color: var(--ink); }
   .logout:hover { text-decoration: underline; }
+  /* LOG-OUT은 오른쪽 맨 위, 그 아래에 피드백·회원 관리 */
+  .nav { flex-direction: column; align-items: flex-end; gap: 10px; flex: none; }
+  .nav-links { display: flex; align-items: center; gap: 22px; }
+  .logout { align-self: flex-end; white-space: nowrap; padding: 0; }
+  .nav a { white-space: nowrap; }
+  .logo { white-space: nowrap; }
+  .brand { min-width: 0; }
 
   .wrap { padding: 24px 40px 48px; }
   .section-title { margin: 0 0 14px; font-size: 28px; font-weight: 400; color: var(--yellow); }
@@ -65,6 +72,12 @@
     .topbar { padding: 16px 16px 0; flex-wrap: wrap; } .wrap { padding: 16px; }
     .logo { font-size: 36px; } .brand-logo { height: 48px; } .brand { gap: 10px; }
     .table-wrap { border-width: 8px; border-radius: 24px; }
+    /* 휴대폰: 로고 글자가 아래로 쪼개지지 않게 한 줄로, TEACHER 표시는 글자 밑에 작게 */
+    .topbar { align-items: flex-start; flex-wrap: nowrap; gap: 10px; }
+    .logo { font-size: clamp(24px, 7.4vw, 36px); line-height: 1.1; }
+    .brand-logo { height: clamp(38px, 11vw, 48px); }
+    .badge { display: block; width: fit-content; font-size: 10px; letter-spacing: 2px; padding: 1px 8px; border-width: 3px; margin: 4px 0 0; }
+    .nav { gap: 8px; } .nav-links { gap: 12px; } .nav a { font-size: 14px; } .logout { font-size: 14px; }
   }
 </style>
 </head>
@@ -74,7 +87,7 @@
     <img class="brand-logo" src="logo-knowhow.png" alt="KNOWHOW NEWYORK">
     <h1 class="logo"><span class="ink">Ink</span> <span class="amp">&amp;</span> <span class="voice">voice</span> <span class="badge">TEACHER</span></h1>
   </a>
-  <nav class="nav"><a href="teacher.html">피드백</a><a class="on" href="admin.html">회원 관리</a><button class="logout" id="logout">LOG-OUT</button></nav>
+  <nav class="nav"><button class="logout" id="logout">LOG-OUT</button><div class="nav-links"><a href="teacher.html">피드백</a><a class="on" href="admin.html">회원 관리</a></div></nav>
 </header>
 
 <div class="wrap">

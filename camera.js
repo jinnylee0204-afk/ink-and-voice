@@ -1,4 +1,4 @@
-// 카메라 효과: 뽀샵(피부 보정) + 배경 바꾸기 + 머리띠
+// 카메라 효과: 뽀샵(피부 보정) + 배경 바꾸기 + 머리띠 + 얼굴 가운데 맞추기
 // 배경 분리와 얼굴 위치 찾기는 MediaPipe(구글) 모델을 인터넷에서 불러와 사용해요.
 const FX = (() => {
   const VER = '0.10.14';
@@ -10,12 +10,13 @@ const FX = (() => {
   let segKind = 'basic', prevMask = null;
   const FACE_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 
-  const DEFAULTS = { bg: 'none', band: 'none', smooth: 0.35, bright: 1.05, glow: 1.1, blush: 0.3, hair: 0.6 };
+  const DEFAULTS = { bg: 'none', band: 'none', smooth: 0.35, bright: 1.05, glow: 1.1, blush: 0.3, hair: 0.6, autoframe: true };
   const settings = { ...DEFAULTS };
-  let video, canvas, ctx, pcanvas, pctx, mcanvas, mctx, maskData, fcanvas, fctx, hasMask = false;
+  let video, canvas, octx, scanvas, ctx, pcanvas, pctx, mcanvas, mctx, maskData, fcanvas, fctx, hasMask = false;
   let segmenter = null, landmarker = null, mlState = 'idle', onStatus = () => {};
   let running = false, raf = 0, lastTs = 0, frameNo = 0, invertMask = false;
   let head = null, lostFrames = 0;
+  let view = null, faceLost = 0;   // 얼굴 가운데 맞추기: 지금 잘라 보여 주는 영역 { cx, cy, z }
 
   async function create(Task, fileset, model, extra) {
     for (const delegate of ['GPU', 'CPU']) {
@@ -45,7 +46,7 @@ const FX = (() => {
     const W = Math.round(vw * k), H = Math.round(vh * k);
     // 캔버스마다 따로 확인해요. (예전엔 화면 캔버스만 봐서, 녹화 창을 닫았다 다시 열면
     //  새로 만든 작업 캔버스가 기본 크기(300×150)로 남아 사람이 잘려 안 보였어요)
-    for (const c of [canvas, pcanvas, fcanvas]) if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+    for (const c of [canvas, scanvas, pcanvas, fcanvas]) if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
   }
 
   function updateMask(mask) {
@@ -92,7 +93,7 @@ const FX = (() => {
     const hasBand = !!(band && band.parts);
     const useSeg = mlState === 'ready' && bg && bg.type !== 'none';          // 배경 바꾸기
     const runSeg = mlState === 'ready' && (useSeg || hasBand);               // 머리띠도 머리 윤곽을 알아야 해요
-    const useFace = mlState === 'ready' && (hasBand || settings.blush > 0);
+    const useFace = mlState === 'ready' && (hasBand || settings.blush > 0 || settings.autoframe);
 
     // 지금 프레임을 한 장 찍어 두고, 인물 분리·얼굴 찾기·화면 그리기에 모두 같은 장면을 써요.
     // (분리하는 사이 카메라가 다음 장면으로 넘어가면 움직이는 손·몸 가장자리가 어긋나서 진짜 배경이 보였어요)
@@ -163,6 +164,37 @@ const FX = (() => {
       } else if (++lostFrames > 10) head = null;
       if (head) drawHeadband(band, head);
     }
+
+    // 4) 얼굴 가운데 맞추기: 다 그린 장면에서 얼굴 둘레만 잘라 크게 보여 줘요 (녹화 파일에도 이대로 들어가요)
+    //    휴대폰으로 대본을 보려고 화면을 내리면 휴대폰 각도가 바뀌어 얼굴이 아래로 빠지고 머리만 찍히던 문제를 막아요.
+    frameFace(settings.autoframe && mlState === 'ready' ? lm : null, W, H);
+  }
+
+  function frameFace(lm, W, H) {
+    const full = { cx: W / 2, cy: H / 2, z: 1 };
+    let target = null;
+    if (lm) {
+      faceLost = 0;
+      const top = lm[10], chin = lm[152];
+      const fw = Math.hypot(lm[454].x - lm[234].x, lm[454].y - lm[234].y);
+      const fh = Math.hypot(chin.x - top.x, chin.y - top.y);
+      // 얼굴(이마~턱)이 화면 높이의 1/3쯤 되게. 너무 확대하면 흐려지니 최대 2배까지
+      const z = Math.max(1, Math.min(2, 0.34 * H / fh, 0.5 * W / fw));
+      // 얼굴 가운데가 화면 정가운데보다 아주 살짝 위에 오게 (머리띠 자리까지 보이도록)
+      target = { cx: (lm[234].x + lm[454].x) / 2, cy: (top.y + chin.y) / 2 + (H / z) * 0.03, z };
+    } else if (!settings.autoframe || mlState !== 'ready' || ++faceLost > 45) {
+      target = full;   // 얼굴을 1.5초 넘게 못 찾으면 천천히 전체 화면으로 돌아가요
+    }
+    if (!view) view = { ...full };
+    if (target) {
+      // 천천히 따라가서 화면이 흔들리지 않게
+      const k = 0.08;
+      view.cx += (target.cx - view.cx) * k; view.cy += (target.cy - view.cy) * k; view.z += (target.z - view.z) * 0.05;
+    }
+    const cw = W / view.z, ch = H / view.z;
+    const sx = Math.max(0, Math.min(W - cw, view.cx - cw / 2)), sy = Math.max(0, Math.min(H - ch, view.cy - ch / 2));
+    octx.clearRect(0, 0, W, H);
+    octx.drawImage(scanvas, sx, sy, cw, ch, 0, 0, W, H);
   }
 
   // 마스크(사람 영역) 값 읽기 — 화면은 거울 모드라 x를 뒤집어서 읽어요
@@ -240,11 +272,13 @@ const FX = (() => {
       const k = Math.max(cw / W, ch / H); vw = cw / k; vh = ch / k; vx = (W - vw) / 2; vy = (H - vh) / 2;
     }
     const w = Math.round(Math.min(vw, vh) * 0.14), h = w * logo.naturalHeight / logo.naturalWidth, m = Math.round(Math.min(vw, vh) * 0.035);
-    ctx.save(); ctx.globalAlpha = 0.95; ctx.drawImage(logo, vx + vw - w - m, vy + m, w, h); ctx.restore();
+    octx.save(); octx.globalAlpha = 0.95; octx.drawImage(logo, vx + vw - w - m, vy + m, w, h); octx.restore();
   }
 
   function loop() {
     if (!running) return;
+    // 휴대폰은 카메라 영상이 화면 밖으로 밀리면 멈춰 버리기도 해요 → 멈췄으면 다시 틀어요
+    if (video.paused && video.srcObject) video.play().catch(() => {});
     if (video.readyState >= 2) { try { render(); drawLogo(); } catch (e) { console.error('[FX]', e); } }
     raf = requestAnimationFrame(loop);
   }
@@ -253,7 +287,9 @@ const FX = (() => {
     settings, DEFAULTS,
     get state() { return mlState; },
     start(v, c, statusCb) {
-      video = v; canvas = c; ctx = c.getContext('2d');
+      video = v; canvas = c; octx = c.getContext('2d');
+      scanvas = document.createElement('canvas'); ctx = scanvas.getContext('2d');   // 효과를 다 그리는 작업 화면
+      view = null; faceLost = 0;
       pcanvas = document.createElement('canvas'); pctx = pcanvas.getContext('2d');
       mcanvas = document.createElement('canvas'); mctx = mcanvas.getContext('2d', { willReadFrequently: true });
       fcanvas = document.createElement('canvas'); fctx = fcanvas.getContext('2d');
@@ -265,9 +301,10 @@ const FX = (() => {
     stop() { running = false; cancelAnimationFrame(raf); head = null; },
     // 초기화: 인물 윤곽·머리띠 위치를 비우고 캔버스 크기를 다시 맞춰요. 모델을 못 불러왔으면 다시 시도해요.
     reset() {
-      head = null; lostFrames = 0; prevMask = null; maskData = null; hasMask = false; frameNo = 0;
+      head = null; lostFrames = 0; view = null; faceLost = 0; prevMask = null; maskData = null; hasMask = false; frameNo = 0;
       if (pcanvas) { pcanvas.width = pcanvas.height = 0; }
       if (fcanvas) { fcanvas.width = fcanvas.height = 0; }
+      if (scanvas) { scanvas.width = scanvas.height = 0; }
       if (mcanvas) { mcanvas.width = mcanvas.height = 0; }
       if (mlState === 'failed') { mlState = 'idle'; loadML(); }
     },

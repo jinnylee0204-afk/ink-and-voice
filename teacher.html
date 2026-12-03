@@ -27,6 +27,13 @@
     font-size: 14px; letter-spacing: 3px; padding: 4px 14px; vertical-align: middle; margin-left: 6px; }
   .logout { background: none; border: 0; font-size: 22px; letter-spacing: 1px; cursor: pointer; color: var(--ink); align-self: flex-start; }
   .logout:hover { text-decoration: underline; }
+  /* LOG-OUT은 오른쪽 맨 위, 그 아래에 피드백·회원 관리 */
+  .nav { flex-direction: column; align-items: flex-end; gap: 10px; flex: none; }
+  .nav-links { display: flex; align-items: center; gap: 22px; }
+  .logout { align-self: flex-end; white-space: nowrap; padding: 0; }
+  .nav a { white-space: nowrap; }
+  .logo { white-space: nowrap; }
+  .brand { min-width: 0; }
   .nav { display: flex; align-items: center; gap: 22px; align-self: flex-start; flex-wrap: wrap; justify-content: flex-end; }
   .nav a { color: var(--ink); text-decoration: none; font-size: 18px; letter-spacing: 1px; border-bottom: 3px solid transparent; padding-bottom: 2px; }
   .nav a.on { border-color: var(--indigo); color: var(--indigo); font-weight: 600; }
@@ -83,7 +90,7 @@
   .rv-nav { display: flex; align-items: center; gap: 10px; }
   .rv-count { font-variant-numeric: tabular-nums; font-size: 15px; min-width: 52px; text-align: center; }
   .rv-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr); gap: 22px; }
-  .rv-left { min-height: 0; display: flex; flex-direction: column; gap: 12px; overflow: auto; }
+  .rv-left { min-height: 0; display: flex; flex-direction: column; gap: 18px; overflow: auto; }
   .rv-video-wrap { background: #000; border: 8px solid var(--ink); border-radius: 26px; overflow: hidden; position: relative; flex: none; }
   .rv-video-wrap video { display: block; width: 100%; max-height: 52vh; background: #000; }
   .rv-novideo { color: #dfe3ef; text-align: center; padding: 60px 16px; font-size: 16px; line-height: 1.8; }
@@ -103,8 +110,11 @@
   .rv-script-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--muted); padding: 30px; line-height: 1.8; }
   @media (max-width: 900px) {
     .rv-screen { padding: 12px; overflow: auto; }
-    .rv-body { display: flex; flex-direction: column; }
-    .rv-left { overflow: visible; } .rv-script { min-height: 50vh; }
+    /* 좁은 화면: 영상 → 재생 속도 → 피드백 → 대본을 위에서 아래로 차례로, 서로 겹치지 않게 (화면 전체가 스크롤돼요) */
+    .rv-screen { gap: 18px; }
+    .rv-body { flex: none; display: flex; flex-direction: column; gap: 26px; }
+    .rv-left { flex: none; min-height: auto; overflow: visible; gap: 20px; }
+    .rv-script { flex: none; min-height: 40vh; max-height: 75vh; }
     .rv-title h3 { font-size: 22px; }
   }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -124,6 +134,12 @@
     .topbar { padding: 16px 16px 0; } .app { padding: 16px; gap: 20px; }
     .logo { font-size: 36px; } .brand-logo { height: 48px; border-radius: 12px; } .brand { gap: 10px; }
     .table-wrap { border-width: 8px; border-radius: 24px; } th, td { padding: 10px 6px; font-size: 14px; }
+    /* 휴대폰: 로고 글자가 아래로 쪼개지지 않게 한 줄로, TEACHER 표시는 글자 밑에 작게 */
+    .topbar { align-items: flex-start; flex-wrap: nowrap; gap: 10px; }
+    .logo { font-size: clamp(24px, 7.4vw, 36px); line-height: 1.1; }
+    .brand-logo { height: clamp(38px, 11vw, 48px); }
+    .badge { display: block; width: fit-content; font-size: 10px; letter-spacing: 2px; padding: 1px 8px; border-width: 3px; margin: 4px 0 0; }
+    .nav { gap: 8px; } .nav-links { gap: 12px; } .nav a { font-size: 14px; } .logout { font-size: 14px; }
   }
 </style>
 </head>
@@ -133,7 +149,7 @@
     <img class="brand-logo" src="logo-knowhow.png" alt="KNOWHOW NEWYORK">
     <h1 class="logo"><span class="ink">Ink</span> <span class="amp">&amp;</span> <span class="voice">voice</span> <span class="badge">TEACHER</span></h1>
   </a>
-  <nav class="nav"><a class="on" href="teacher.html">피드백</a><a href="admin.html">회원 관리</a><button class="logout" id="logout">LOG-OUT</button></nav>
+  <nav class="nav"><button class="logout" id="logout">LOG-OUT</button><div class="nav-links"><a class="on" href="teacher.html">피드백</a><a href="admin.html">회원 관리</a></div></nav>
 </header>
 
 <div class="app">
