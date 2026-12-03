@@ -53,20 +53,27 @@
   </form>
   <p class="join">처음 오셨나요? <a href="signup.html">회원가입</a></p>
 </div>
-<script src="auth.js?v=20261129b"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.min.js"></script>
+<script src="auth.js?v=20261203a"></script>
 <script>
-  if (Auth.current()) location.replace(Auth.home(Auth.current()));
+  Auth.ready().then(a => { if (a) location.replace(Auth.home(a)); }).catch(() => {});
   // 회원가입 직후: 아이디를 채워 주고 안내 문구 보여주기
   try {
     const joined = sessionStorage.getItem('justJoined');
     if (joined) { sessionStorage.removeItem('justJoined'); id.value = joined; ok.hidden = false;
       ok.textContent = '✓ 회원가입이 완료됐어요. 비밀번호를 입력해 로그인하세요.'; pw.focus(); }
   } catch {}
-  document.getElementById('form').onsubmit = e => {
+  document.getElementById('form').onsubmit = async e => {
     e.preventDefault();
-    const acc = Auth.login(id.value, pw.value, remember.checked);
-    if (acc) location.href = Auth.home(acc);
-    else { err.textContent = '아이디 또는 비밀번호가 맞지 않아요.'; pw.value = ''; pw.focus(); }
+    const btn = e.target.querySelector('button[type=submit], button:not([type])');
+    if (btn) btn.disabled = true;
+    err.textContent = '';
+    let r;
+    try { r = await Auth.login(id.value, pw.value, remember.checked); }
+    catch { r = { error: '서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.' }; }
+    if (r.acc) { location.href = Auth.home(r.acc); return; }
+    if (btn) btn.disabled = false;
+    err.textContent = r.error; pw.value = ''; pw.focus();
   };
 </script>
 </body>

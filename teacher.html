@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ink &amp; Voice 선생님</title>
-<script src="auth.js?v=20261129b"></script>
-<script>{ const a = Auth.current(); if (!a) location.replace('login.html'); else if (a.role !== 'teacher') location.replace('index.html'); }</script>
+<script>document.documentElement.style.visibility = 'hidden'; setTimeout(() => document.documentElement.style.visibility = '', 10000);</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.min.js"></script>
+<script src="auth.js?v=20261203a"></script>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
   :root { --bg: #7fa9db; --yellow: #ddd400; --indigo: #3f4194; --panel: #dfe3ef; --head: #bcd9f2;
@@ -27,6 +28,8 @@
     font-size: 14px; letter-spacing: 3px; padding: 4px 14px; vertical-align: middle; margin-left: 6px; }
   .logout { background: none; border: 0; font-size: 22px; letter-spacing: 1px; cursor: pointer; color: var(--ink); align-self: flex-start; }
   .logout:hover { text-decoration: underline; }
+  .pw-btn { background: none; border: 0; padding: 0 0 2px; font: inherit; font-size: 15px; color: var(--ink); cursor: pointer; white-space: nowrap; border-bottom: 3px solid transparent; }
+  .pw-btn:hover { border-color: var(--ink); }
   /* LOG-OUT은 오른쪽 맨 위, 그 아래에 피드백·회원 관리 */
   .nav { flex-direction: column; align-items: flex-end; gap: 10px; flex: none; }
   .nav-links { display: flex; align-items: center; gap: 22px; }
@@ -139,7 +142,7 @@
     .logo { font-size: clamp(24px, 7.4vw, 36px); line-height: 1.1; }
     .brand-logo { height: clamp(38px, 11vw, 48px); }
     .badge { display: block; width: fit-content; font-size: 10px; letter-spacing: 2px; padding: 1px 8px; border-width: 3px; margin: 4px 0 0; }
-    .nav { gap: 8px; } .nav-links { gap: 12px; } .nav a { font-size: 14px; } .logout { font-size: 14px; }
+    .nav { gap: 8px; } .nav-links { gap: 12px; } .nav a { font-size: 14px; } .logout { font-size: 14px; } .pw-btn { font-size: 13px; }
   }
 </style>
 </head>
@@ -149,7 +152,7 @@
     <img class="brand-logo" src="logo-knowhow.png" alt="KNOWHOW NEWYORK">
     <h1 class="logo"><span class="ink">Ink</span> <span class="amp">&amp;</span> <span class="voice">voice</span> <span class="badge">TEACHER</span></h1>
   </a>
-  <nav class="nav"><button class="logout" id="logout">LOG-OUT</button><div class="nav-links"><a class="on" href="teacher.html">피드백</a><a href="admin.html">회원 관리</a></div></nav>
+  <nav class="nav"><button class="logout" id="logout">LOG-OUT</button><div class="nav-links"><a class="on" href="teacher.html">피드백</a><a href="admin.html">회원 관리</a><button class="pw-btn" id="pwBtn" title="선생님 비밀번호 바꾸기">🔑 비밀번호</button></div></nav>
 </header>
 
 <div class="app">
@@ -182,40 +185,38 @@
 <!-- 리뷰 화면: 녹음을 누르면 화면 전체로 열려요 -->
 <div class="rv-screen" id="review" hidden role="dialog" aria-modal="true" aria-label="녹음 리뷰"></div>
 
-<script>
-const me = Auth.current();
+<script type="module">
+const me = await Auth.guard('teacher');
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
-// 학생 페이지와 같은 저장소 (IndexedDB 'reading-rec' / localStorage '<학생id>:records')
-const DB = (() => {
-  let dbp;
-  const open = () => dbp ??= new Promise((res, rej) => {
-    const r = indexedDB.open('reading-rec', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('videos');
-    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-  });
-  return { get: async k => { const db = await open();
-    return new Promise((res, rej) => { const q = db.transaction('videos').objectStore('videos').get(k);
-      q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); },
-    del: async k => { const db = await open();
-    return new Promise((res, rej) => { const t = db.transaction('videos', 'readwrite'); t.objectStore('videos').delete(k);
-      t.oncomplete = () => res(); t.onerror = () => rej(t.error); }); } };
-})();
-const recs = {
-  get(sid) { try { return JSON.parse(localStorage.getItem(`${sid}:records`)) || []; } catch { return []; } },
-  set(sid, list) { localStorage.setItem(`${sid}:records`, JSON.stringify(list)); },
-};
+// 온라인 저장소(Supabase)에서 모든 학생과 녹음을 불러와 두고 씁니다
+let students = [], byStudent = new Map();
+async function loadAll() {
+  const [st, list] = await Promise.all([Auth.students(), Cloud.list()]);
+  students = st; byStudent = new Map(st.map(s => [s.id, []]));
+  const uidToId = new Map(st.map(s => [s.uid, s.id]));
+  for (const r of list) { const sid = uidToId.get(r.student); if (sid) byStudent.get(sid).push(r); }
+}
+const recs = { get: sid => byStudent.get(sid) || [] };
+const onCloudError = e => { console.error(e); alert('저장하지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.'); };
+await loadAll();
 
-const students = Auth.students();
 let selStudent = 'all', filter = 'wait', selKey = null, videoUrl = null;
 
 $('logout').onclick = () => Auth.logout();
+$('pwBtn').onclick = async () => {
+  const pw = prompt('새 비밀번호를 입력해 주세요. (6자 이상)'); if (pw == null) return;
+  if (pw.length < 6) { alert('비밀번호는 6자 이상이에요.'); return; }
+  if (prompt('한 번 더 입력해 주세요.') !== pw) { alert('두 비밀번호가 서로 달라요. 다시 시도해 주세요.'); return; }
+  try { await Auth.changePassword(pw); alert('✓ 비밀번호를 바꿨어요. 다음 로그인부터 새 비밀번호를 쓰세요.'); }
+  catch (e) { console.error(e); alert('바꾸지 못했어요: ' + (e.message || '인터넷 연결을 확인해 주세요.')); }
+};
 
 function allRows() {
   const out = [];
   for (const s of students) for (const r of recs.get(s.id)) out.push({ s, r, key: `${s.id}|${r.id}` });
-  return out.sort((a, b) => (b.r.id.split('-').pop() > a.r.id.split('-').pop() ? 1 : -1));
+  return out.sort((a, b) => (b.r.createdAt || '').localeCompare(a.r.createdAt || ''));
 }
 
 function renderStudents() {
@@ -227,16 +228,17 @@ function renderStudents() {
   let html = btn('all', '전체 학생') + students.map(s => btn(s.id, Auth.label(s), [s.id, gradeText(s)].filter(Boolean).join(' · '))).join('');
   if (selStudent !== 'all') {
     const s = students.find(x => x.id === selStudent);
-    const level = localStorage.getItem(`profile:${s.id}:level`) || s.level || '';
+    const level = s.level || '';
     const contact = [gradeText(s), s.email, s.phone].filter(Boolean).map(esc).join('<br>');
     html += `<div class="grade-box">${contact ? `<div style="margin-bottom:8px;line-height:1.7">${contact}</div>` : ''}<b>${esc(s.name)}</b>의 Speaking Grade
       <input id="gradeInput" value="${esc(level)}" placeholder="예: Intermediate (Raz kids I–Q)">
       <div class="row"><button class="pill" id="gradeSave">저장</button><span class="saved" id="gradeMsg"></span></div></div>`;
   }
   $('students').innerHTML = html;
-  if ($('gradeSave')) $('gradeSave').onclick = () => {
-    localStorage.setItem(`profile:${selStudent}:level`, $('gradeInput').value.trim());
-    $('gradeMsg').textContent = '✓ 저장했어요';
+  if ($('gradeSave')) $('gradeSave').onclick = async () => {
+    const s = students.find(x => x.id === selStudent), level = $('gradeInput').value.trim();
+    try { await Auth.updateProfile(s.uid, { level }); s.level = level; $('gradeMsg').textContent = '✓ 저장했어요'; }
+    catch (e) { onCloudError(e); }
   };
 }
 $('students').onclick = e => { const b = e.target.closest('[data-sid]'); if (!b) return; selStudent = b.dataset.sid; renderAll(); };
@@ -275,8 +277,9 @@ $('trashBtn').onclick = async () => {
   const keys = [...picked]; picked.clear();
   for (const key of keys) {
     const [sid, rid] = key.split('|');
-    recs.set(sid, recs.get(sid).filter(x => x.id !== rid));
-    await DB.del(rid).catch(() => {});
+    const r = recs.get(sid).find(x => x.id === rid); if (!r) continue;
+    try { await Cloud.remove(r); byStudent.set(sid, recs.get(sid).filter(x => x.id !== rid)); }
+    catch (e) { onCloudError(e); break; }
   }
   if (keys.includes(selKey)) closeReview();
   renderAll();
@@ -323,7 +326,7 @@ async function openReview(key, keepNav) {
       <section class="rv-left">
         <div class="rv-video-wrap">
           <video id="rvVideo" controls playsinline></video>
-          <div class="rv-novideo" id="rvNoVideo" hidden>이 브라우저에 영상 파일이 없어요.<br><small>녹음은 학생이 녹화한 브라우저에만 저장돼요.</small></div>
+          <div class="rv-novideo" id="rvNoVideo" hidden>영상 파일이 없어요.<br><small>학생이 예전에 자기 기기에만 저장한 녹음일 수 있어요. 학생 화면에서 ‘온라인에 올리기’를 누르면 보여요.</small></div>
         </div>
         <div class="rv-tools">
           <span class="rv-label">재생 속도</span>
@@ -360,38 +363,41 @@ async function openReview(key, keepNav) {
     if (!e.target.classList.contains('chip')) return;
     const t = $('fbText'); t.value = (t.value.trim() ? t.value.trim() + '\n' : '') + e.target.textContent; t.focus();
   };
-  const write = text => {
-    const list = recs.get(sid), x = list.find(y => y.id === rid); if (!x) return false;
-    x.feedback = text; x.feedbackBy = text ? me.name : ''; x.feedbackAt = text ? fmtNow() : '';
-    recs.set(sid, list); renderAll(); return true;
+  const write = async text => {
+    const x = recs.get(sid).find(y => y.id === rid); if (!x) return false;
+    const ch = { feedback: text, feedbackBy: text ? me.name : '', feedbackAt: text ? fmtNow() : '' };
+    try { await Cloud.update(rid, ch); } catch (e) { onCloudError(e); return false; }
+    Object.assign(x, ch); renderAll(); return true;
   };
   const go = d => { const k = navList[navList.indexOf(key) + d]; if (k) openReview(k, true); };
-  const save = next => { const t = $('fbText').value.trim(); if (!t) { $('fbText').focus(); return; }
-    if (!write(t)) return; next && navList.indexOf(key) < navList.length - 1 ? go(1) : openReview(key, true); };
+  const save = async next => { const t = $('fbText').value.trim(); if (!t) { $('fbText').focus(); return; }
+    $('fbMsg').textContent = '저장하는 중…';
+    if (!await write(t)) { $('fbMsg').textContent = ''; return; }
+    next && navList.indexOf(key) < navList.length - 1 ? go(1) : openReview(key, true); };
   $('fbSave').onclick = () => save(false);
   if ($('fbSaveNext')) $('fbSaveNext').onclick = () => save(true);
-  if ($('fbClear')) $('fbClear').onclick = () => { write(''); openReview(key, true); };
+  if ($('fbClear')) $('fbClear').onclick = async () => { if (await write('')) openReview(key, true); };
   $('fbText').onkeydown = e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save(false); } };
   $('rvBack').onclick = closeReview;
   $('rvPrev').onclick = () => go(-1); $('rvNext').onclick = () => go(1);
   $('rvSpeed').onclick = e => { const b = e.target.closest('[data-rate]'); if (!b) return;
     $('rvVideo').playbackRate = +b.dataset.rate; $('rvSpeed').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
 
-  if (videoUrl) URL.revokeObjectURL(videoUrl); videoUrl = null;
-  const blob = await DB.get(rid).catch(() => null);
+  videoUrl = null;
+  // 파일 이름: 학생이름_날짜_제목.mp4 (형식은 브라우저가 녹화한 대로 mp4 또는 webm)
+  const ext = /\.mp4$/.test(r.videoPath || '') ? 'mp4' : 'webm';
+  const safe = v => String(v || '').replace(/[\\/:*?"<>|\s]+/g, '_').replace(/^_+|_+$/g, '');
+  const fname = [safe(s.name), safe(r.date.replace(/\.\s*/g, '-')), safe(r.title)].filter(Boolean).join('_') + '.' + ext;
+  const [url, downUrl] = await Promise.all([Cloud.videoUrl(r.videoPath), Cloud.videoUrl(r.videoPath, fname)]);
   if (selKey !== key) return;
-  if (blob) {
-    videoUrl = URL.createObjectURL(blob); $('rvVideo').src = videoUrl;
-    // 파일 이름: 학생이름_날짜_제목.mp4 (형식은 브라우저가 녹화한 대로 mp4 또는 webm)
-    const ext = /mp4/.test(blob.type) ? 'mp4' : 'webm';
-    const safe = v => String(v || '').replace(/[\\/:*?"<>|\s]+/g, '_').replace(/^_+|_+$/g, '');
-    const a = $('rvDownload'); a.href = videoUrl; a.hidden = false;
-    a.download = [safe(s.name), safe(r.date.replace(/\.\s*/g, '-')), safe(r.title)].filter(Boolean).join('_') + '.' + ext;
+  if (url) {
+    videoUrl = url; $('rvVideo').src = url;
+    const a = $('rvDownload'); a.href = downUrl || url; a.hidden = false;
   } else { $('rvVideo').hidden = true; $('rvNoVideo').hidden = false; $('rvSpeed').hidden = true;
     document.querySelectorAll('.rv-tools .rv-label').forEach(x => x.hidden = true); }
 }
 function closeReview() {
-  selKey = null; if (videoUrl) URL.revokeObjectURL(videoUrl); videoUrl = null;
+  selKey = null; videoUrl = null;
   const rv = $('review'); rv.hidden = true; rv.innerHTML = ''; document.body.classList.remove('rv-open');
   renderTable();
 }
@@ -404,8 +410,11 @@ document.addEventListener('keydown', e => {
   if (e.key === 'ArrowRight' && $('rvNext') && !$('rvNext').disabled) $('rvNext').click();
 });
 function renderAll() { renderStudents(); renderTable(); }
-// 학생이 다른 탭에서 새로 녹음을 저장하면 바로 목록에 반영
-window.addEventListener('storage', e => { if (e.key && e.key.endsWith(':records')) renderAll(); });
+// 학생이 새로 녹음을 올렸는지: 이 화면으로 다시 돌아오면 새로 불러와요 (리뷰 중에는 그대로)
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden || !$('review').hidden) return;
+  try { await loadAll(); renderAll(); } catch (e) { console.warn(e); }
+});
 renderAll();
 </script>
 </body>

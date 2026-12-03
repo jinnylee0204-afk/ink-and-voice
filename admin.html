@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ink &amp; Voice 회원 관리</title>
-<script src="auth.js?v=20261129b"></script>
-<script>{ const a = Auth.current(); if (!a) location.replace('login.html'); else if (a.role !== 'teacher') location.replace('index.html'); }</script>
+<script>document.documentElement.style.visibility = 'hidden'; setTimeout(() => document.documentElement.style.visibility = '', 10000);</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.min.js"></script>
+<script src="auth.js?v=20261203a"></script>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
   :root { --bg: #7fa9db; --yellow: #ddd400; --indigo: #3f4194; --panel: #dfe3ef; --head: #bcd9f2;
@@ -30,6 +31,8 @@
   .nav a:hover { border-color: var(--ink); }
   .logout { background: none; border: 0; font-size: 22px; letter-spacing: 1px; cursor: pointer; color: var(--ink); }
   .logout:hover { text-decoration: underline; }
+  .pw-btn { background: none; border: 0; padding: 0 0 2px; font: inherit; font-size: 15px; color: var(--ink); cursor: pointer; white-space: nowrap; border-bottom: 3px solid transparent; }
+  .pw-btn:hover { border-color: var(--ink); }
   /* LOG-OUT은 오른쪽 맨 위, 그 아래에 피드백·회원 관리 */
   .nav { flex-direction: column; align-items: flex-end; gap: 10px; flex: none; }
   .nav-links { display: flex; align-items: center; gap: 22px; }
@@ -77,7 +80,7 @@
     .logo { font-size: clamp(24px, 7.4vw, 36px); line-height: 1.1; }
     .brand-logo { height: clamp(38px, 11vw, 48px); }
     .badge { display: block; width: fit-content; font-size: 10px; letter-spacing: 2px; padding: 1px 8px; border-width: 3px; margin: 4px 0 0; }
-    .nav { gap: 8px; } .nav-links { gap: 12px; } .nav a { font-size: 14px; } .logout { font-size: 14px; }
+    .nav { gap: 8px; } .nav-links { gap: 12px; } .nav a { font-size: 14px; } .logout { font-size: 14px; } .pw-btn { font-size: 13px; }
   }
 </style>
 </head>
@@ -87,7 +90,7 @@
     <img class="brand-logo" src="logo-knowhow.png" alt="KNOWHOW NEWYORK">
     <h1 class="logo"><span class="ink">Ink</span> <span class="amp">&amp;</span> <span class="voice">voice</span> <span class="badge">TEACHER</span></h1>
   </a>
-  <nav class="nav"><button class="logout" id="logout">LOG-OUT</button><div class="nav-links"><a href="teacher.html">피드백</a><a class="on" href="admin.html">회원 관리</a></div></nav>
+  <nav class="nav"><button class="logout" id="logout">LOG-OUT</button><div class="nav-links"><a href="teacher.html">피드백</a><a class="on" href="admin.html">회원 관리</a><button class="pw-btn" id="pwBtn" title="선생님 비밀번호 바꾸기">🔑 비밀번호</button></div></nav>
 </header>
 
 <div class="wrap">
@@ -124,20 +127,34 @@
   </p>
 </div>
 
-<script>
+<script type="module">
+await Auth.guard('teacher');
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 $('logout').onclick = () => Auth.logout();
+$('pwBtn').onclick = async () => {
+  const pw = prompt('새 비밀번호를 입력해 주세요. (6자 이상)'); if (pw == null) return;
+  if (pw.length < 6) { alert('비밀번호는 6자 이상이에요.'); return; }
+  if (prompt('한 번 더 입력해 주세요.') !== pw) { alert('두 비밀번호가 서로 달라요. 다시 시도해 주세요.'); return; }
+  try { await Auth.changePassword(pw); alert('✓ 비밀번호를 바꿨어요. 다음 로그인부터 새 비밀번호를 쓰세요.'); }
+  catch (e) { console.error(e); alert('바꾸지 못했어요: ' + (e.message || '인터넷 연결을 확인해 주세요.')); }
+};
 
-const regIds = () => new Set(Auth.registered().map(a => a.id));
-const recCount = id => { try { return (JSON.parse(localStorage.getItem(`${id}:records`)) || []).length; } catch { return 0; } };
+// 온라인 저장소(Supabase)에서 학생과 녹음 수를 불러와요
+let students = [], counts = new Map();
+async function load() {
+  const [st, { data: rows }] = await Promise.all([Auth.students(), Auth.sb.from('records').select('student')]);
+  students = st; counts = new Map();
+  for (const r of rows || []) counts.set(r.student, (counts.get(r.student) || 0) + 1);
+}
+await load();
+const TEST_IDS = new Set(['demo']);   // 시험용 계정
 const fmtDate = iso => { if (!iso) return '-'; const d = new Date(iso);
   return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`; };
 const gradeText = s => Auth.gradeText(s) || '-';
 
 function members() {
-  const reg = regIds();
-  return Auth.students().map(s => ({ ...s, isTest: !reg.has(s.id), recs: recCount(s.id) }))
+  return students.map(s => ({ ...s, isTest: TEST_IDS.has(s.id), recs: counts.get(s.uid) || 0 }))
     .sort((a, b) => (b.joinedAt || '').localeCompare(a.joinedAt || ''));
 }
 function filtered() {
@@ -157,7 +174,7 @@ function render() {
   const list = filtered();
   $('tbody').innerHTML = list.length ? list.map(m => `
     <tr data-id="${esc(m.id)}">
-      <td><b>${esc(m.name)}</b>${m.nameKo ? `<br><small>${esc(m.nameKo)}</small>` : ''} ${m.isTest ? '<span class="tag test" title="auth.js에 적힌 테스트 계정">테스트</span>' : ''}</td>
+      <td><b>${esc(m.name)}</b>${m.nameKo ? `<br><small>${esc(m.nameKo)}</small>` : ''} ${m.isTest ? '<span class="tag test" title="시험용 계정">테스트</span>' : ''}</td>
       <td>${esc(m.id)}</td>
       <td class="num">${esc(gradeText(m))}</td>
       <td>${m.email ? `<a href="mailto:${esc(m.email)}">${esc(m.email)}</a>` : '-'}</td>
@@ -173,16 +190,18 @@ function render() {
 
 $('tbody').onclick = async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
-  const id = b.closest('tr').dataset.id, m = Auth.students().find(a => a.id === id); if (!m) return;
+  const id = b.closest('tr').dataset.id, m = students.find(a => a.id === id); if (!m) return;
   if (b.dataset.act === 'mkt') {
     const on = !m.marketing;
     if (on && !confirm(`${m.name} 학생이 홍보 메일 수신에 직접 동의했나요?\n(동의 없이 보내면 법 위반이에요)`)) return;
-    Auth.updateRegistered(id, { marketing: on, marketingAt: new Date().toISOString() });
+    try { await Auth.updateProfile(m.uid, { marketing: on, marketingAt: new Date().toISOString() }); m.marketing = on; }
+    catch (err) { console.error(err); flash('저장하지 못했어요. 인터넷 연결을 확인해 주세요.'); return; }
     flash(on ? `${m.name}: 수신 동의로 바꿨어요.` : `${m.name}: 수신 거부로 바꿨어요. 앞으로 홍보 메일 목록에서 빠져요.`);
   } else if (b.dataset.act === 'del') {
     if (!confirm(`${m.name}(${id}) 회원을 완전히 삭제할까요?\n계정·녹음 기록·영상이 모두 지워지고 되돌릴 수 없어요.`)) return;
     b.disabled = true;
-    flash(await Auth.removeMember(id) ? `${m.name} 회원을 완전히 삭제했어요.` : '삭제하지 못했어요. 선생님 계정으로 로그인했는지 확인해 주세요.');
+    try { await Auth.removeMember(m.uid); students = students.filter(x => x.uid !== m.uid); flash(`${m.name} 회원을 완전히 삭제했어요.`); }
+    catch (err) { console.error(err); flash('삭제하지 못했어요. 선생님 계정으로 로그인했는지, 인터넷 연결을 확인해 주세요.'); }
   }
   render();
 };
@@ -211,7 +230,7 @@ $('csv').onclick = () => {
 };
 
 ['q', 'fSchool', 'fMkt'].forEach(id => $(id).oninput = render);
-window.addEventListener('storage', render);
+document.addEventListener('visibilitychange', async () => { if (!document.hidden) { try { await load(); render(); } catch {} } });
 render();
 </script>
 </body>

@@ -4,8 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ink &amp; Voice 낭독 녹음</title>
-<script src="auth.js?v=20261129b"></script>
-<script>{ const a = Auth.current(); if (!a) location.replace('login.html'); else if (a.role === 'teacher') location.replace('teacher.html'); }</script>
+<!-- 로그인 확인이 끝날 때까지 화면을 잠깐 숨겨요 (10초 안에 안 끝나면 그냥 보여요) -->
+<script>document.documentElement.style.visibility = 'hidden'; setTimeout(() => document.documentElement.style.visibility = '', 10000);</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.min.js"></script>
+<script src="auth.js?v=20261203a"></script>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -100,6 +102,9 @@
   .empty td { text-align: center; color: #4a5470; font-size: 15px; }
 
   /* 오른쪽: 결과 */
+  .migrate-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: #fff7c2; border: 4px solid var(--yellow);
+    border-radius: 20px; padding: 10px 14px; margin-bottom: 14px; font-size: 15px; }
+  .migrate-msg { font-size: 13px; color: #3a4466; }
   .new-tag { display: inline-block; margin-left: 6px; background: var(--red); color: #fff; font-size: 11px; letter-spacing: 1px; border-radius: 999px; padding: 2px 7px; vertical-align: middle; }
   /* 결과 화면 (전체 화면) */
   body.rs-open { overflow: hidden; }
@@ -411,9 +416,10 @@
 <script src="effects.js?v=20261128e"></script>
 <script src="camera.js?v=20261203a"></script>
 <script src="ocr.js?v=20261129a"></script>
-<script>
-const user = Auth.current();
-// ---------- 저장소 (IndexedDB: 영상 / localStorage: 목록) ----------
+<script type="module">
+const user = await Auth.guard('student');
+// ---------- 예전 저장소 (이 브라우저의 IndexedDB 영상 / localStorage 목록) ----------
+// 이제 녹음은 Supabase(온라인)에 저장해요. 예전에 이 기기에만 저장한 녹음을 올릴 때만 읽어요.
 const DB = (() => {
   let dbp;
   const open = () => dbp ??= new Promise((res, rej) => {
@@ -432,7 +438,8 @@ const store = {
   set(k, v) { try { localStorage.setItem(`${user.id}:${k}`, JSON.stringify(v)); } catch {} }
 };
 
-let records = store.get('records', []);
+let records = await Cloud.list(user.uid);
+const localRecords = () => store.get('records', []);   // 예전에 이 기기에만 저장한 녹음
 let selectedId = null;
 const $ = id => document.getElementById(id);
 const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -444,7 +451,13 @@ $('nameKo').textContent = user.nameKo || '';
 $('school').textContent = Auth.gradeText(user);
 // Speaking Grade는 선생님이 정해 줬을 때만 보여요
 if (user.level) { $('level').textContent = user.level; $('levelBox').hidden = false; }
-const savedAvatar = store.get('avatar', null);
+// 캐릭터 사진: 온라인에 저장돼서 어느 기기에서나 같아요.
+// 온라인에 사진이 없고 이 기기에 예전 사진이 있으면 그 사진을 올려 둬요
+let savedAvatar = user.avatar;
+if (!savedAvatar && store.get('avatar', null)) {
+  savedAvatar = store.get('avatar', null);
+  Auth.updateProfile(user.uid, { avatar: savedAvatar }).catch(e => console.warn('[avatar]', e));
+}
 if (savedAvatar) $('avatar').innerHTML = `<img src="${savedAvatar}" alt="">`;
 // 앨범에서 고른 사진을 작게 줄여서 저장 (저장 공간 절약)
 function shrinkImage(file, max = 600) {
@@ -463,7 +476,9 @@ $('avatar').onclick = $('pickAvatar').onclick = () => $('avatarInput').click();
 $('avatarInput').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   const data = await shrinkImage(f, 500);
-  $('avatar').innerHTML = `<img src="${data}" alt="">`; store.set('avatar', data);
+  $('avatar').innerHTML = `<img src="${data}" alt="">`;
+  try { await Auth.updateProfile(user.uid, { avatar: data }); }
+  catch (err) { alert('사진을 저장하지 못했어요. 인터넷 연결을 확인해 주세요.'); console.error(err); }
   e.target.value = '';
 };
 $('guideBtn').onclick = () => $('guide').classList.toggle('open');
@@ -487,11 +502,13 @@ function render() {
 $('tbody').addEventListener('click', e => {
   const tr = e.target.closest('tr[data-id]'); if (!tr) return;
   const r = records.find(x => x.id === tr.dataset.id);
-  if (e.target.classList.contains('chk')) { r.done = !r.done; save(); return; }
+  if (e.target.classList.contains('chk')) { r.done = !r.done; save(); Cloud.update(r.id, { done: r.done }).catch(onCloudError); return; }
   if (e.target.dataset.sel) { e.target.checked ? picked.add(r.id) : picked.delete(r.id); updateTrash(); return; }
   openFeedback(r.id);
 });
-const save = () => { store.set('records', records); render(); };
+// 화면만 다시 그려요 (온라인 저장은 바뀔 때마다 따로 해요)
+const save = () => render();
+const onCloudError = e => { console.error(e); alert('저장하지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.'); };
 // ---------- 체크한 녹음 지우기 (위 🗑️ 버튼) ----------
 const picked = new Set();
 let trashTimer;
@@ -510,16 +527,54 @@ $('trashBtn').onclick = () => {
     trashTimer = setTimeout(updateTrash, 3000); return;
   }
   const ids = [...picked]; picked.clear();
-  records = records.filter(x => !ids.includes(x.id)); ids.forEach(id => DB.del(id).catch(() => {}));
+  const gone = records.filter(x => ids.includes(x.id));
+  records = records.filter(x => !ids.includes(x.id));
+  Promise.all(gone.map(x => Cloud.remove(x))).catch(onCloudError);
   if (ids.includes(selectedId)) closeFeedback();
   save();
 };
-// 같은 브라우저에서 선생님이 피드백을 저장하면 바로 반영돼요
-window.addEventListener('storage', e => {
-  if (e.key !== `${user.id}:records`) return;
-  records = store.get('records', []);
-  if (selectedId && records.some(r => r.id === selectedId)) openFeedback(selectedId); else closeFeedback();
+// 다른 기기에서 바뀐 내용(선생님 피드백 등): 이 화면으로 다시 돌아오면 새로 불러와요
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden || recorder?.state === 'recording') return;
+  try { records = await Cloud.list(user.uid); } catch { return; }
+  if (selectedId) { if (records.some(r => r.id === selectedId)) openFeedback(selectedId); else closeFeedback(); }
+  else render();
+  showMigrate();
 });
+
+// ---------- 예전에 이 기기에만 저장한 녹음 올리기 ----------
+function showMigrate() {
+  const ids = new Set(records.map(r => r.id)), left = localRecords().filter(r => !ids.has(r.id));
+  let bar = $('migrateBar');
+  if (!left.length) { bar?.remove(); return; }
+  if (!bar) {
+    bar = document.createElement('div'); bar.id = 'migrateBar'; bar.className = 'migrate-bar';
+    document.querySelector('.table-wrap').before(bar);
+  }
+  bar.innerHTML = `<span>📦 이 기기에만 저장된 예전 녹음이 <b>${left.length}개</b> 있어요. 올리면 다른 기기와 선생님 화면에서도 보여요.</span>
+    <button class="pill" id="migrateBtn">온라인에 올리기</button><span class="migrate-msg" id="migrateMsg"></span>`;
+  $('migrateBtn').onclick = async () => {
+    $('migrateBtn').disabled = true;
+    let done = 0, failed = 0;
+    for (const r of left) {
+      $('migrateMsg').textContent = `올리는 중… ${done + failed + 1} / ${left.length}`;
+      try {
+        const blob = await DB.get(r.id).catch(() => null);
+        const t = parseInt(String(r.id).split('-').pop(), 36);
+        const rec = { ...r, createdAt: Number.isFinite(t) && t > 1e12 ? new Date(t).toISOString() : undefined };
+        records.push(await Cloud.add(user.uid, rec, blob));
+        done++;
+        store.set('records', localRecords().filter(x => x.id !== r.id));   // 올린 것은 이 기기 목록에서 빼요
+        DB.del(r.id).catch(() => {});
+      } catch (e) { console.error('[migrate]', r.id, e); failed++; }
+    }
+    records.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    render();
+    if (failed) { $('migrateMsg').textContent = `${done}개 올렸어요. ${failed}개는 실패했어요. 다시 눌러 주세요.`; $('migrateBtn').disabled = false; }
+    else showMigrate();
+  };
+}
+showMigrate();
 
 // ---------- 결과 화면 (전체 화면): 왼쪽 내 영상, 오른쪽 선생님 피드백 · AI 피드백 · 내가 읽은 대본 ----------
 let currentUrl;
@@ -528,7 +583,7 @@ async function openFeedback(id) {
   const r = records.find(x => x.id === id); if (!r) { closeFeedback(); return; }
   const i = records.findIndex(x => x.id === id);
   // 새 피드백을 봤다고 표시 (표의 NEW 표시가 사라져요)
-  if (r.feedback && r.feedbackSeenAt !== r.feedbackAt) { r.feedbackSeenAt = r.feedbackAt; store.set('records', records); render(); }
+  if (r.feedback && r.feedbackSeenAt !== r.feedbackAt) { r.feedbackSeenAt = r.feedbackAt; render(); Cloud.update(r.id, { feedbackSeenAt: r.feedbackAt }).catch(e => console.warn(e)); }
   const fb = $('feedback'); fb.hidden = false; document.body.classList.add('rs-open');
   fb.innerHTML = `
     <header class="rs-top">
@@ -543,7 +598,7 @@ async function openFeedback(id) {
     <div class="rs-body">
       <section class="rs-left">
         <div class="rs-video"><video id="fbVideo" controls playsinline></video>
-          <div class="rs-novideo" id="fbNoVideo" hidden>이 브라우저에 영상 파일이 없어요.</div></div>
+          <div class="rs-novideo" id="fbNoVideo" hidden>영상 파일이 없어요.</div></div>
         <div class="row">
           <button class="pill" id="fbDown">⬇ 다운로드</button>
           <button class="pill red" id="fbDel">삭제</button>
@@ -565,23 +620,23 @@ async function openFeedback(id) {
         </article>
       </section>
     </div>`;
-  const blob = await DB.get(id).catch(() => null);
+  const fname = `${r.date}_${r.title}`.replace(/[\\/:*?"<>|]+/g, '_') + (/\.mp4$/.test(r.videoPath || '') ? '.mp4' : '.webm');
+  const [url, downUrl] = await Promise.all([Cloud.videoUrl(r.videoPath), Cloud.videoUrl(r.videoPath, fname)]);
   if (selectedId !== id) return;
-  if (currentUrl) URL.revokeObjectURL(currentUrl);
   currentUrl = null;
-  if (blob) { currentUrl = URL.createObjectURL(blob); $('fbVideo').src = currentUrl; }
+  if (url) $('fbVideo').src = url;
   else { $('fbVideo').hidden = true; $('fbNoVideo').hidden = false; $('fbDown').disabled = true; }
   $('fbClose').onclick = closeFeedback;
   $('fbPrev').onclick = () => records[i - 1] && openFeedback(records[i - 1].id);
   $('fbNext').onclick = () => records[i + 1] && openFeedback(records[i + 1].id);
-  $('fbDown').onclick = () => { if (!blob) return; const a = document.createElement('a');
-    a.href = currentUrl; a.download = `${r.date}_${r.title}.${blob.type.includes('mp4') ? 'mp4' : 'webm'}`; a.click(); };
+  $('fbDown').onclick = () => { if (!downUrl) return; const a = document.createElement('a'); a.href = downUrl; a.click(); };
   $('fbDel').onclick = async () => {
     if (!confirm('이 녹음을 삭제할까요?')) return;
-    records = records.filter(x => x.id !== id); await DB.del(id); closeFeedback(); save(); };
+    try { await Cloud.remove(r); } catch (e) { onCloudError(e); return; }
+    records = records.filter(x => x.id !== id); closeFeedback(); save(); };
 }
 function closeFeedback() {
-  selectedId = null; if (currentUrl) URL.revokeObjectURL(currentUrl); currentUrl = null;
+  selectedId = null; currentUrl = null;
   $('feedback').hidden = true; $('feedback').innerHTML = ''; document.body.classList.remove('rs-open'); render();
 }
 document.addEventListener('keydown', e => {
@@ -881,7 +936,9 @@ $('recBtn').onclick = () => {
   if (!stream) return;
   chunks = [];
   const mime = ['video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
-  recorder = new MediaRecorder(FX.outputStream(stream.micStream || stream), mime ? { mimeType: mime, audioBitsPerSecond: 128000 } : { audioBitsPerSecond: 128000 });
+  recorder = new MediaRecorder(FX.outputStream(stream.micStream || stream), { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: 96000,
+    // 영상 화질: 말하기 확인용으로 충분한 정도 (1분에 약 6MB) → 온라인 저장 공간을 아껴요
+    videoBitsPerSecond: 700000 });
   recorder.ondataavailable = e => e.data.size && chunks.push(e.data);
   recorder.onstop = () => {
     lastBlob = new Blob(chunks, { type: recorder.mimeType });
@@ -902,12 +959,22 @@ $('recBtn').onclick = () => {
 
 $('saveBtn').onclick = async () => {
   if (!lastBlob) return;
+  const btn = $('saveBtn'), msg = $('camMsg');
   const id = `${user.id}-${Date.now().toString(36)}`;
   const d = new Date();
-  await DB.put(id, lastBlob);
-  records.unshift({ id, date: `${d.getMonth()+1}. ${String(d.getDate()).padStart(2,'0')}. ${String(d.getFullYear()).slice(2)}`,
-    title: $('titleInput').value.trim() || 'Untitled', script: $('scriptInput').value.trim(), done: true, feedback: '' });
-  save(); $('closeRec').click();
+  const rec = { id, date: `${d.getMonth()+1}. ${String(d.getDate()).padStart(2,'0')}. ${String(d.getFullYear()).slice(2)}`,
+    title: $('titleInput').value.trim() || 'Untitled', script: $('scriptInput').value.trim(), done: true, feedback: '' };
+  btn.disabled = true; $('recBtn').disabled = true;
+  try {
+    records.unshift(await Cloud.add(user.uid, rec, lastBlob, t => msg.textContent = t));
+    msg.textContent = '';
+    save(); $('closeRec').click();
+  } catch (e) {
+    console.error(e);
+    msg.textContent = '';
+    alert('저장하지 못했어요. 인터넷 연결을 확인하고 다시 ‘저장’을 눌러 주세요.\n(녹화한 영상은 그대로 있어요)');
+    btn.disabled = false;
+  } finally { $('recBtn').disabled = false; }
 };
 
 function stopAll() {
