@@ -21,9 +21,13 @@ const FX = (() => {
   let videoCallback = null, lastFrameTime = -1, lastRenderTime = -Infinity;
   let lastFaceTime = -Infinity, cachedLandmarks = null;
   let beautyCanvas, beautyCtx;
-  // 화질: 긴 쪽 1920(풀HD)으로 시작해요. 녹화 전 미리보기에서 화면 처리가 버거운 기기(느린 휴대폰)는 1280으로 낮춰 끊김을 막아요.
+  // 화질과 부드러움: PC는 풀HD(긴 쪽 1920), 휴대폰은 HD(긴 쪽 1280)로 처리해요.
+  //  휴대폰에서 풀HD로 효과를 매 장면 처리하면 버거워서 영상이 뚝뚝 끊겼어요.
+  //  녹화 전 미리보기에서 실제로 1초에 몇 장 그리는지 재서, 22장보다 적으면 한 단계 낮춰요 (1920 → 1280 → 960).
   //  녹화가 시작되면 크기를 고정해요 (녹화 도중에 크기가 바뀌면 영상이 깨질 수 있어요)
-  let maxDim = 1920, renderCost = 0, costFrames = 0, sizeLocked = false;
+  const MOBILE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  const START_DIM = MOBILE ? 1280 : 1920;
+  let maxDim = START_DIM, frameGap = 0, gapFrames = 0, sizeLocked = false;
   const FRAME_INTERVAL = 1000 / 30;
 
   function cancelLoop() {
@@ -133,7 +137,7 @@ const FX = (() => {
 
     // 얼굴 위치는 15fps로 갱신하고, 영상과 배경 마스크는 같은 최신 프레임을 사용해요.
     if (!useFace) cachedLandmarks = null;
-    if (useFace && ts - lastFaceTime >= 1000 / 15) {
+    if (useFace && ts - lastFaceTime >= (MOBILE ? 1000 / 10 : 1000 / 15)) {
       lastFaceTime = ts;
       const r = landmarker.detectForVideo(frame, ts);
       const f = r.faceLandmarks && r.faceLandmarks[0];
@@ -181,7 +185,7 @@ const FX = (() => {
     if (cut) {
       pctx.save();
       pctx.globalCompositeOperation = 'destination-in';
-      pctx.filter = `blur(${Math.max(1, W / 640)}px)`;
+      pctx.filter = MOBILE ? 'none' : `blur(${Math.max(1, W / 640)}px)`;
       pctx.translate(W, 0); pctx.scale(-1, 1);
       pctx.drawImage(mcanvas, 0, 0, W, H);
       pctx.restore();
@@ -218,8 +222,8 @@ const FX = (() => {
       const top = lm[10], chin = lm[152];
       const fw = Math.hypot(lm[454].x - lm[234].x, lm[454].y - lm[234].y);
       const fh = Math.hypot(chin.x - top.x, chin.y - top.y);
-      // 얼굴(이마~턱)이 화면 높이의 1/3쯤 되게. 너무 확대하면 흐려지니 최대 2배까지
-      const z = Math.max(1, Math.min(2, 0.34 * H / fh, 0.5 * W / fw));
+      // 얼굴(이마~턱)이 화면 높이의 1/3쯤 되게. 확대할수록 흐려지니 최대 1.4배까지만 (선명하게)
+      const z = Math.max(1, Math.min(1.4, 0.34 * H / fh, 0.5 * W / fw));
       // 얼굴 가운데가 화면 정가운데보다 아주 살짝 위에 오게 (머리띠 자리까지 보이도록)
       target = { cx: (lm[234].x + lm[454].x) / 2, cy: (top.y + chin.y) / 2 + (H / z) * 0.03, z };
     } else if (!settings.autoframe || !landmarker || ++faceLost > 45) {
@@ -234,6 +238,7 @@ const FX = (() => {
     const cw = W / view.z, ch = H / view.z;
     const sx = Math.max(0, Math.min(W - cw, view.cx - cw / 2)), sy = Math.max(0, Math.min(H - ch, view.cy - ch / 2));
     octx.clearRect(0, 0, W, H);
+    octx.imageSmoothingQuality = 'high';
     octx.drawImage(scanvas, sx, sy, cw, ch, 0, 0, W, H);
   }
 
@@ -316,12 +321,13 @@ const FX = (() => {
     const frameTime = metadata ? metadata.mediaTime : video.currentTime;
     // 60/120Hz 화면에서도 같은 카메라 프레임의 AI 분석을 반복하지 않아요.
     if (video.readyState >= 2 && frameTime !== lastFrameTime && now - lastRenderTime >= FRAME_INTERVAL - 2) {
+      const gap = now - lastRenderTime;
       lastFrameTime = frameTime; lastRenderTime = now;
-      const t0 = performance.now();
       try { render(); drawLogo(); } catch (e) { console.warn('[FX] 화면 처리 실패'); }
-      if (!sizeLocked && maxDim > 1280) {
-        const cost = performance.now() - t0; renderCost = costFrames++ ? renderCost * 0.9 + cost * 0.1 : cost;
-        if (costFrames > 45 && renderCost > 24) maxDim = 1280;
+      // 효과 모델을 불러오는 동안은 잠깐 느려지니 재지 않아요 (괜히 화질을 낮추지 않게)
+      if (!sizeLocked && mlState !== 'loading' && maxDim > 960 && gap < 1000) {
+        frameGap = gapFrames++ ? frameGap * 0.95 + gap * 0.05 : gap;
+        if (gapFrames > 60 && frameGap > 45) { maxDim = maxDim > 1280 ? 1280 : 960; gapFrames = 0; }
       }
     }
     if (typeof video.requestVideoFrameCallback === 'function') videoCallback = video.requestVideoFrameCallback(loop);
@@ -336,7 +342,7 @@ const FX = (() => {
     start(v, c, statusCb) {
       cancelLoop();
       lastFrameTime = -1; lastRenderTime = lastFaceTime = -Infinity; cachedLandmarks = null;
-      maxDim = 1920; renderCost = 0; costFrames = 0; sizeLocked = false;
+      maxDim = START_DIM; frameGap = 0; gapFrames = 0; sizeLocked = false;
       video = v; canvas = c; octx = c.getContext('2d');
       scanvas = document.createElement('canvas'); ctx = scanvas.getContext('2d');   // 효과를 다 그리는 작업 화면
       view = null; faceLost = 0;
