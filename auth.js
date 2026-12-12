@@ -59,10 +59,31 @@ const Auth = {
       if (role && me.role !== role) { location.replace(this.home(me)); return new Promise(() => {}); }
       return me;
     } catch (e) {
-      console.error(e);
+      Recording.log('auth');
       document.body.innerHTML = '<p style="padding:40px;font-size:18px;line-height:1.8">서버에 연결하지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.</p>';
       return new Promise(() => {});
     } finally { de.style.visibility = ''; }
+  },
+  // 저장 직전 세션을 갱신하되, 다른 학생의 세션으로 초안을 업로드하지 않아요.
+  async ensureUser(uid) {
+    let { data, error } = await sb.auth.getSession();
+    if (error) throw error;
+    let session = data.session;
+    if (session && session.expires_at && session.expires_at * 1000 < Date.now() + 60000) {
+      const refreshed = await sb.auth.refreshSession();
+      if (refreshed.error) throw refreshed.error;
+      session = refreshed.data.session;
+    }
+    if (!session) throw Recording.fault('AUTH_REQUIRED');
+    if (session.user.id !== uid) throw Recording.fault('WRONG_ACCOUNT');
+    return session;
+  },
+  async reauthenticate(uid, id, pw) {
+    // 아이디는 편집할 수 없고 원래 학생의 세션으로만 재개해요.
+    const { data, error } = await sb.auth.signInWithPassword({ email: loginEmail(id), password: loginPw(pw) });
+    if (error) throw Recording.fault('AUTH_REQUIRED');
+    if (data.user.id !== uid) { await sb.auth.signOut(); throw Recording.fault('WRONG_ACCOUNT'); }
+    mePromise = null;
   },
   // 학년 표시: { school: '초등', grade: 2 } → '초등학교 2학년'
   gradeText(a) { const s = { '초등': '초등학교', '중등': '중학교', '고등': '고등학교' }[a && a.school]; return s ? `${s} ${a.grade}학년` : ''; },
@@ -131,18 +152,41 @@ const Cloud = {
   },
   // 새 녹음: 영상 파일 먼저 올리고, 성공하면 목록에 추가해요
   async add(studentUid, rec, blob, onProgress) {
+    await Auth.ensureUser(studentUid);
+    // An acknowledged record is immutable here: retries must not erase teacher feedback.
+    const existing = must(await sb.from('records').select('*').eq('id', rec.id).eq('student', studentUid).maybeSingle());
+    if (existing) return toRec(existing);
     let videoPath = null;
     if (blob) {
-      const ext = /mp4/.test(blob.type) ? 'mp4' : 'webm';
-      videoPath = `${studentUid}/${rec.id}.${ext}`;
+      if (!blob.size) throw Recording.fault('NO_DATA');
+      if (blob.size > 52428800) throw Recording.fault('TOO_LARGE');
+      const normalized = await Recording.normalize(blob);
+      blob = normalized.blob;
+      const digest = async value => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await value.arrayBuffer())), n => n.toString(16).padStart(2, '0')).join('');
+      const hash = await digest(blob);
+      videoPath = `${studentUid}/${rec.id}-${hash}.${normalized.info.extension}`;
       onProgress?.('영상 올리는 중…');
-      must(await sb.storage.from('videos').upload(videoPath, blob, { contentType: blob.type || `video/${ext}`, upsert: true }));
+      const bucket = sb.storage.from('videos');
+      const { error } = await bucket.upload(videoPath, blob, { contentType: blob.type, upsert: false });
+      if (error) {
+        // A response may be lost after the upload succeeded. Verify bytes, never overwrite.
+        const saved = await bucket.download(videoPath);
+        if (saved.error || !saved.data || saved.data.size !== blob.size || await digest(saved.data) !== hash) throw error;
+      }
     }
-    onProgress?.('저장하는 중…');
-    const row = { id: rec.id, student: studentUid, ...mapCols({ ...rec, videoPath }, REC_COLS) };
+    onProgress?.('저장 확인 중…');
+    const row = { id: rec.id, student: studentUid, ...mapCols({ title: rec.title, script: rec.script, date: rec.date, done: rec.done, videoPath }, REC_COLS) };
     if (rec.createdAt) row.created_at = rec.createdAt;
-    return toRec(must(await sb.from('records').upsert(row).select().single()));
+    must(await sb.from('records').upsert(row, { onConflict: 'id', ignoreDuplicates: true }));
+    return toRec(must(await sb.from('records').select('*').eq('id', rec.id).eq('student', studentUid).single()));
   },
+  // Fresh authenticated download on every click; no expired signed URL or extension guessing.
+  async download(path) {
+    if (!path) throw Recording.fault('NO_DATA');
+    const blob = must(await sb.storage.from('videos').download(path));
+    return Recording.normalize(blob);
+  },
+
   async update(id, changes) { must(await sb.from('records').update(mapCols(changes, REC_COLS)).eq('id', id)); },
   async remove(rec) {
     if (rec.videoPath) await sb.storage.from('videos').remove([rec.videoPath]).catch(() => {});

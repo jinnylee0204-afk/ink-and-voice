@@ -2,8 +2,10 @@
 // 배경 분리와 얼굴 위치 찾기는 MediaPipe(구글) 모델을 인터넷에서 불러와 사용해요.
 const FX = (() => {
   const VER = '0.10.14';
-  const LIB = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VER}/vision_bundle.mjs`;
-  const WASM = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VER}/wasm`;
+  const SOURCES = [
+    `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VER}`,
+    `https://unpkg.com/@mediapipe/tasks-vision@${VER}`,
+  ];
   // 머리카락·얼굴·옷을 따로 구분하는 정밀 모델 (실패하면 기본 모델로)
   const SEG_MODEL_HQ = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite';
   const SEG_MODEL = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite';
@@ -16,6 +18,16 @@ const FX = (() => {
   let segmenter = null, landmarker = null, mlState = 'idle', onStatus = () => {};
   let running = false, raf = 0, lastTs = 0, frameNo = 0, invertMask = false;
   let head = null, lostFrames = 0;
+  let videoCallback = null, lastFrameTime = -1, lastRenderTime = -Infinity;
+  let lastFaceTime = -Infinity, cachedLandmarks = null;
+  let beautyCanvas, beautyCtx;
+  const FRAME_INTERVAL = 1000 / 30;
+
+  function cancelLoop() {
+    cancelAnimationFrame(raf);
+    if (videoCallback !== null) video?.cancelVideoFrameCallback?.(videoCallback);
+    videoCallback = null;
+  }
   let view = null, faceLost = 0;   // 얼굴 가운데 맞추기: 지금 잘라 보여 주는 영역 { cx, cy, z }
 
   async function create(Task, fileset, model, extra) {
@@ -25,19 +37,35 @@ const FX = (() => {
     }
   }
   async function loadML() {
-    if (mlState !== 'idle') return;
+    if (mlState === 'loading' || (segmenter && landmarker)) return;
     mlState = 'loading'; onStatus(mlState);
-    try {
-      const v = await import(LIB);
-      const fs = await v.FilesetResolver.forVisionTasks(WASM);
-      const segOpts = { outputConfidenceMasks: true, outputCategoryMask: false };
-      const loadSeg = async () => {
-        try { const s = await create(v.ImageSegmenter, fs, SEG_MODEL_HQ, segOpts); segKind = 'multiclass'; return s; }
-        catch (e) { console.warn('[FX] 정밀 모델 실패, 기본 모델 사용', e); segKind = 'basic'; return create(v.ImageSegmenter, fs, SEG_MODEL, segOpts); }
-      };
-      [segmenter, landmarker] = await Promise.all([loadSeg(), create(v.FaceLandmarker, fs, FACE_MODEL, { numFaces: 1 })]);
-      mlState = 'ready';
-    } catch (e) { console.error('[FX] 모델 로드 실패', e); mlState = 'failed'; }
+    // WASM 모델을 동시에 초기화하면 일부 브라우저에서 런타임이 충돌해요.
+    // 성공한 기능은 유지하고, 실패한 기능만 다음 배포 경로에서 재시도해요.
+    for (const source of SOURCES) {
+      try {
+        const v = await import(`${source}/vision_bundle.mjs`);
+        const fs = await v.FilesetResolver.forVisionTasks(`${source}/wasm`);
+        if (!segmenter) {
+          const opts = { outputConfidenceMasks: true, outputCategoryMask: false };
+          try {
+            // 실시간 녹화에는 가벼운 인물 모델을 우선 사용해요.
+            segmenter = await create(v.ImageSegmenter, fs, SEG_MODEL, opts);
+            segKind = 'basic'; invertMask = false;
+          } catch (e) {
+            try {
+              segmenter = await create(v.ImageSegmenter, fs, SEG_MODEL_HQ, opts);
+              segKind = 'multiclass';
+            } catch (error) { console.warn('[FX] 배경 모델 로드 실패'); }
+          }
+        }
+        if (!landmarker) {
+          try { landmarker = await create(v.FaceLandmarker, fs, FACE_MODEL, { numFaces: 1 }); }
+          catch (error) { console.warn('[FX] 얼굴 모델 로드 실패'); }
+        }
+        if (segmenter && landmarker) break;
+      } catch (error) { console.warn('[FX] 실행 파일 로드 실패'); }
+    }
+    mlState = segmenter && landmarker ? 'ready' : segmenter || landmarker ? 'partial' : 'failed';
     onStatus(mlState);
   }
 
@@ -91,25 +119,29 @@ const FX = (() => {
     const bg = EFFECTS.backgrounds.find(b => b.id === settings.bg);
     const band = EFFECTS.headbands.find(b => b.id === settings.band);
     const hasBand = !!(band && band.parts);
-    const useSeg = mlState === 'ready' && bg && bg.type !== 'none';          // 배경 바꾸기
-    const runSeg = mlState === 'ready' && (useSeg || hasBand);               // 머리띠도 머리 윤곽을 알아야 해요
-    const useFace = mlState === 'ready' && (hasBand || settings.blush > 0 || settings.autoframe);
+    const useSeg = !!segmenter && bg && bg.type !== 'none';          // 배경 바꾸기
+    const runSeg = !!segmenter && (useSeg || hasBand);               // 머리띠도 머리 윤곽을 알아야 해요
+    const useFace = !!landmarker && (hasBand || settings.blush > 0 || settings.autoframe);
 
     // 지금 프레임을 한 장 찍어 두고, 인물 분리·얼굴 찾기·화면 그리기에 모두 같은 장면을 써요.
     // (분리하는 사이 카메라가 다음 장면으로 넘어가면 움직이는 손·몸 가장자리가 어긋나서 진짜 배경이 보였어요)
     fctx.drawImage(video, 0, 0, W, H);
     const frame = fcanvas;
 
-    let lm = null;
-    if (useFace) {
+    // 얼굴 위치는 15fps로 갱신하고, 영상과 배경 마스크는 같은 최신 프레임을 사용해요.
+    if (!useFace) cachedLandmarks = null;
+    if (useFace && ts - lastFaceTime >= 1000 / 15) {
+      lastFaceTime = ts;
       const r = landmarker.detectForVideo(frame, ts);
       const f = r.faceLandmarks && r.faceLandmarks[0];
-      if (f) lm = f.map(p => ({ x: (1 - p.x) * W, y: p.y * H })); // 거울 모드 좌표
+      cachedLandmarks = f ? f.map(p => ({ x: (1 - p.x) * W, y: p.y * H })) : null; // 거울 모드 좌표
     }
+    const lm = cachedLandmarks;
     if (runSeg) {
       const r = segmenter.segmentForVideo(frame, ts);
-      if (r.confidenceMasks && r.confidenceMasks[0]) updateMask(r.confidenceMasks[0]);
-      r.close && r.close();
+      try {
+        if (r.confidenceMasks && r.confidenceMasks[0]) updateMask(r.confidenceMasks[0]);
+      } finally { r.close && r.close(); }
     }
 
     // 1) 사람 레이어: 거울 모드 + 뽀샵
@@ -119,10 +151,15 @@ const FX = (() => {
     pctx.filter = `brightness(${settings.bright}) contrast(1.03) saturate(${settings.glow})`;
     pctx.drawImage(frame, 0, 0, W, H);
     if (settings.smooth > 0) {
+      // 흐림 효과만 작은 화면에서 계산해 고해상도 전체 화면 필터 비용을 줄여요.
+      const bw = Math.max(1, Math.round(W / 3)), bh = Math.max(1, Math.round(H / 3));
+      if (beautyCanvas.width !== bw || beautyCanvas.height !== bh) { beautyCanvas.width = bw; beautyCanvas.height = bh; }
+      beautyCtx.filter = `blur(${Math.max(2, Math.round(W / 150)) / 3}px) brightness(${settings.bright * 1.04}) saturate(${settings.glow})`;
+      beautyCtx.drawImage(frame, 0, 0, bw, bh);
       pctx.globalCompositeOperation = 'lighten';
       pctx.globalAlpha = settings.smooth;
-      pctx.filter = `blur(${Math.max(2, Math.round(W / 150))}px) brightness(${settings.bright * 1.04}) saturate(${settings.glow})`;
-      pctx.drawImage(frame, 0, 0, W, H);
+      pctx.filter = 'none';
+      pctx.drawImage(beautyCanvas, 0, 0, W, H);
     }
     pctx.restore();
 
@@ -167,7 +204,7 @@ const FX = (() => {
 
     // 4) 얼굴 가운데 맞추기: 다 그린 장면에서 얼굴 둘레만 잘라 크게 보여 줘요 (녹화 파일에도 이대로 들어가요)
     //    휴대폰으로 대본을 보려고 화면을 내리면 휴대폰 각도가 바뀌어 얼굴이 아래로 빠지고 머리만 찍히던 문제를 막아요.
-    frameFace(settings.autoframe && mlState === 'ready' ? lm : null, W, H);
+    frameFace(settings.autoframe && landmarker ? lm : null, W, H);
   }
 
   function frameFace(lm, W, H) {
@@ -182,7 +219,7 @@ const FX = (() => {
       const z = Math.max(1, Math.min(2, 0.34 * H / fh, 0.5 * W / fw));
       // 얼굴 가운데가 화면 정가운데보다 아주 살짝 위에 오게 (머리띠 자리까지 보이도록)
       target = { cx: (lm[234].x + lm[454].x) / 2, cy: (top.y + chin.y) / 2 + (H / z) * 0.03, z };
-    } else if (!settings.autoframe || mlState !== 'ready' || ++faceLost > 45) {
+    } else if (!settings.autoframe || !landmarker || ++faceLost > 45) {
       target = full;   // 얼굴을 1.5초 넘게 못 찾으면 천천히 전체 화면으로 돌아가요
     }
     if (!view) view = { ...full };
@@ -275,42 +312,56 @@ const FX = (() => {
     octx.save(); octx.globalAlpha = 0.95; octx.drawImage(logo, vx + vw - w - m, vy + m, w, h); octx.restore();
   }
 
-  function loop() {
+  function loop(now = performance.now(), metadata) {
+    videoCallback = null;
     if (!running) return;
-    // 휴대폰은 카메라 영상이 화면 밖으로 밀리면 멈춰 버리기도 해요 → 멈췄으면 다시 틀어요
     if (video.paused && video.srcObject) video.play().catch(() => {});
-    if (video.readyState >= 2) { try { render(); drawLogo(); } catch (e) { console.error('[FX]', e); } }
-    raf = requestAnimationFrame(loop);
+    const frameTime = metadata ? metadata.mediaTime : video.currentTime;
+    // 60/120Hz 화면에서도 같은 카메라 프레임의 AI 분석을 반복하지 않아요.
+    if (video.readyState >= 2 && frameTime !== lastFrameTime && now - lastRenderTime >= FRAME_INTERVAL - 2) {
+      lastFrameTime = frameTime; lastRenderTime = now;
+      try { render(); drawLogo(); } catch (e) { console.warn('[FX] 화면 처리 실패'); }
+    }
+    if (typeof video.requestVideoFrameCallback === 'function') videoCallback = video.requestVideoFrameCallback(loop);
+    else raf = requestAnimationFrame(loop);
   }
 
   return {
     settings, DEFAULTS,
+    retry: loadML,
+    get capabilities() { return { background: !!segmenter, face: !!landmarker }; },
     get state() { return mlState; },
     start(v, c, statusCb) {
+      cancelLoop();
+      lastFrameTime = -1; lastRenderTime = lastFaceTime = -Infinity; cachedLandmarks = null;
       video = v; canvas = c; octx = c.getContext('2d');
       scanvas = document.createElement('canvas'); ctx = scanvas.getContext('2d');   // 효과를 다 그리는 작업 화면
       view = null; faceLost = 0;
       pcanvas = document.createElement('canvas'); pctx = pcanvas.getContext('2d');
       mcanvas = document.createElement('canvas'); mctx = mcanvas.getContext('2d', { willReadFrequently: true });
       fcanvas = document.createElement('canvas'); fctx = fcanvas.getContext('2d');
+      beautyCanvas = document.createElement('canvas'); beautyCtx = beautyCanvas.getContext('2d');
       hasMask = false; prevMask = null; maskData = null;
       onStatus = statusCb || onStatus; onStatus(mlState);
-      running = true; cancelAnimationFrame(raf); loop();
+      running = true; loop();
       loadML();
     },
-    stop() { running = false; cancelAnimationFrame(raf); head = null; },
+    stop() { running = false; cancelLoop(); head = null; cachedLandmarks = null; },
     // 초기화: 인물 윤곽·머리띠 위치를 비우고 캔버스 크기를 다시 맞춰요. 모델을 못 불러왔으면 다시 시도해요.
     reset() {
+      cachedLandmarks = null; lastFaceTime = -Infinity; lastFrameTime = -1;
       head = null; lostFrames = 0; view = null; faceLost = 0; prevMask = null; maskData = null; hasMask = false; frameNo = 0;
       if (pcanvas) { pcanvas.width = pcanvas.height = 0; }
       if (fcanvas) { fcanvas.width = fcanvas.height = 0; }
       if (scanvas) { scanvas.width = scanvas.height = 0; }
       if (mcanvas) { mcanvas.width = mcanvas.height = 0; }
-      if (mlState === 'failed') { mlState = 'idle'; loadML(); }
+      if (mlState === 'failed' || mlState === 'partial') loadML();
     },
     outputStream(audioStream, fps = 30) {
+      const tracks = audioStream.getAudioTracks().filter(t => t.readyState === 'live' && t.enabled);
+      if (!tracks.length || tracks.every(t => t.muted)) throw Recording.fault('NO_AUDIO');
       const s = canvas.captureStream(fps);
-      audioStream.getAudioTracks().forEach(t => s.addTrack(t));
+      tracks.forEach(t => s.addTrack(t));
       return s;
     },
   };
