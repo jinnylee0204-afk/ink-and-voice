@@ -21,6 +21,9 @@ const FX = (() => {
   let videoCallback = null, lastFrameTime = -1, lastRenderTime = -Infinity;
   let lastFaceTime = -Infinity, cachedLandmarks = null;
   let beautyCanvas, beautyCtx;
+  // 화질: 긴 쪽 1920(풀HD)으로 시작해요. 녹화 전 미리보기에서 화면 처리가 버거운 기기(느린 휴대폰)는 1280으로 낮춰 끊김을 막아요.
+  //  녹화가 시작되면 크기를 고정해요 (녹화 도중에 크기가 바뀌면 영상이 깨질 수 있어요)
+  let maxDim = 1920, renderCost = 0, costFrames = 0, sizeLocked = false;
   const FRAME_INTERVAL = 1000 / 30;
 
   function cancelLoop() {
@@ -70,9 +73,7 @@ const FX = (() => {
   }
 
   function sizeCanvases() {
-    // 선명하게: PC는 1920(풀HD)까지, 휴대폰은 효과 처리가 버벅이지 않게 1280까지
-    const max = matchMedia('(pointer: coarse)').matches ? 1280 : 1920;
-    const vw = video.videoWidth || 640, vh = video.videoHeight || 480, k = Math.min(1, max / Math.max(vw, vh));
+    const vw = video.videoWidth || 640, vh = video.videoHeight || 480, k = Math.min(1, maxDim / Math.max(vw, vh));
     const W = Math.round(vw * k), H = Math.round(vh * k);
     // 캔버스마다 따로 확인해요. (예전엔 화면 캔버스만 봐서, 녹화 창을 닫았다 다시 열면
     //  새로 만든 작업 캔버스가 기본 크기(300×150)로 남아 사람이 잘려 안 보였어요)
@@ -299,19 +300,13 @@ const FX = (() => {
     ctx.restore();
   }
 
-  // 우리 로고: 영상 오른쪽 위에 아주 작게 (투명 배경 PNG라 로고만 보여요). 녹화 파일에도 그대로 들어가요
+  // 우리 로고: 녹화되는 영상의 오른쪽 위 끝에 작게 (투명 배경 PNG라 로고만 보여요). PC 가로 영상·휴대폰 세로 영상 모두 같은 자리예요
   const logo = new Image(); logo.src = 'logo-knowhow.png';
   function drawLogo() {
     if (!logo.complete || !logo.naturalWidth) return;
-    const W = canvas.width, H = canvas.height;
-    // 화면에서는 영상(16:9)을 4:3 칸에 꽉 채우느라 양옆이 잘려 보여요 → 실제로 보이는 영역의 오른쪽 위에 그려요
-    let vx = 0, vy = 0, vw = W, vh = H;
-    const cw = canvas.clientWidth, ch = canvas.clientHeight;
-    if (cw && ch && getComputedStyle(canvas).objectFit === 'cover') {
-      const k = Math.max(cw / W, ch / H); vw = cw / k; vh = ch / k; vx = (W - vw) / 2; vy = (H - vh) / 2;
-    }
-    const w = Math.round(Math.min(vw, vh) * 0.14), h = w * logo.naturalHeight / logo.naturalWidth, m = Math.round(Math.min(vw, vh) * 0.035);
-    octx.save(); octx.globalAlpha = 0.95; octx.drawImage(logo, vx + vw - w - m, vy + m, w, h); octx.restore();
+    const W = canvas.width, H = canvas.height, s = Math.min(W, H);
+    const w = Math.round(s * 0.14), h = w * logo.naturalHeight / logo.naturalWidth, m = Math.round(s * 0.035);
+    octx.save(); octx.globalAlpha = 0.95; octx.drawImage(logo, W - w - m, m, w, h); octx.restore();
   }
 
   function loop(now = performance.now(), metadata) {
@@ -322,7 +317,12 @@ const FX = (() => {
     // 60/120Hz 화면에서도 같은 카메라 프레임의 AI 분석을 반복하지 않아요.
     if (video.readyState >= 2 && frameTime !== lastFrameTime && now - lastRenderTime >= FRAME_INTERVAL - 2) {
       lastFrameTime = frameTime; lastRenderTime = now;
+      const t0 = performance.now();
       try { render(); drawLogo(); } catch (e) { console.warn('[FX] 화면 처리 실패'); }
+      if (!sizeLocked && maxDim > 1280) {
+        const cost = performance.now() - t0; renderCost = costFrames++ ? renderCost * 0.9 + cost * 0.1 : cost;
+        if (costFrames > 45 && renderCost > 24) maxDim = 1280;
+      }
     }
     if (typeof video.requestVideoFrameCallback === 'function') videoCallback = video.requestVideoFrameCallback(loop);
     else raf = requestAnimationFrame(loop);
@@ -336,6 +336,7 @@ const FX = (() => {
     start(v, c, statusCb) {
       cancelLoop();
       lastFrameTime = -1; lastRenderTime = lastFaceTime = -Infinity; cachedLandmarks = null;
+      maxDim = 1920; renderCost = 0; costFrames = 0; sizeLocked = false;
       video = v; canvas = c; octx = c.getContext('2d');
       scanvas = document.createElement('canvas'); ctx = scanvas.getContext('2d');   // 효과를 다 그리는 작업 화면
       view = null; faceLost = 0;
@@ -362,6 +363,7 @@ const FX = (() => {
     outputStream(audioStream, fps = 30) {
       const tracks = audioStream.getAudioTracks().filter(t => t.readyState === 'live' && t.enabled);
       if (!tracks.length || tracks.every(t => t.muted)) throw Recording.fault('NO_AUDIO');
+      sizeLocked = true;
       const s = canvas.captureStream(fps);
       tracks.forEach(t => s.addTrack(t));
       return s;

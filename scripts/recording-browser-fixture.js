@@ -63,8 +63,8 @@ module.exports = function fixture(seed) {
   navigator.mediaDevices.getUserMedia=async()=>{
     if(state.delayPermission)await new Promise(r=>state.releasePermission=r);
     if(state.mediaMode==='denied')throw new DOMException('test only','NotAllowedError');
-    const c=document.createElement('canvas');c.width=640;c.height=360;const ctx=c.getContext('2d');let n=0;
-    const paint=()=>{ctx.fillStyle=`hsl(${n++%360} 60% 50%)`;ctx.fillRect(0,0,640,360);ctx.fillStyle='#fff';ctx.fillRect(n%600,100,40,80)};
+    const [W,H]=state.camSize||[640,360];const c=document.createElement('canvas');c.width=W;c.height=H;const ctx=c.getContext('2d');let n=0;
+    const paint=()=>{ctx.fillStyle=`hsl(${n++%360} 60% 50%)`;ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';ctx.fillRect(n%(W-40),100,40,80)};
     paint();const timer=setInterval(paint,33), media=c.captureStream(30);
     const audio=new AudioContext();await audio.resume();const tone=audio.createOscillator(),gain=audio.createGain(),dest=audio.createMediaStreamDestination();
     tone.frequency.value=440;gain.gain.value=.2;tone.connect(gain).connect(dest);tone.start();

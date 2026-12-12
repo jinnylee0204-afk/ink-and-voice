@@ -90,21 +90,25 @@ const Recording = (() => {
   async function inspect(blob) {
     const head = new Uint8Array(await blob.slice(0, 1024 * 1024).arrayBuffer());
     let container = 'unknown', tracks = [];
+    let flat = false;
     if (head.length >= 12 && text(head, 4, 8) === 'ftyp') {
       container = 'mp4';
-      // Skip large mdat payloads instead of copying the whole video to inspect moov.
+      // 맨 위 상자들의 머리만 훑어요 (큰 영상 데이터는 건너뛰어요). 목차(moov)가 영상 데이터(mdat)보다 앞에 있고
+      // 조각(moof)이 없는 일반 MP4여야 휴대폰·카톡·윈도우 어디서나 바로 재생돼요.
+      const seen = [];
       for (let p = 0; p + 8 <= blob.size;) {
         const h = new Uint8Array(await blob.slice(p, p + 16).arrayBuffer());
         const v = new DataView(h.buffer); let size = v.getUint32(0);
         if (size === 1) { if (h.length < 16) break; size = Number(v.getBigUint64(8)); }
         if (size === 0) size = blob.size - p;
         if (size < 8 || p + size > blob.size || !Number.isSafeInteger(size)) break;
-        if (text(h, 4, 8) === 'moov') {
-          if (size <= 8 * 1024 * 1024) tracks = mp4Tracks(new Uint8Array(await blob.slice(p, p + size).arrayBuffer()));
-          break;
-        }
+        const type = text(h, 4, 8); seen.push(type);
+        if (type === 'moov' && !tracks.length && size <= 8 * 1024 * 1024) tracks = mp4Tracks(new Uint8Array(await blob.slice(p, p + size).arrayBuffer()));
+        if (type === 'moof') break;
         p += size;
       }
+      const moov = seen.indexOf('moov'), mdat = seen.indexOf('mdat');
+      flat = moov >= 0 && mdat > moov && !seen.includes('moof');
     } else if (head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3) {
       container = 'webm'; tracks = webmTracks(head);
     }
@@ -112,14 +116,14 @@ const Recording = (() => {
     return { container, mime: container === 'unknown' ? 'application/octet-stream' : `video/${container}`,
       extension: container === 'unknown' ? 'bin' : container, tracks,
       hasAudio: tracks.length ? audios.length > 0 : null,
-      shareable: container === 'mp4' && videos.length > 0 && audios.length > 0 &&
+      shareable: container === 'mp4' && flat && videos.length > 0 && audios.length > 0 &&
         videos.every(t => ['avc1', 'avc3'].includes(t.codec)) && audios.every(t => t.codec === 'aac') };
   }
   async function normalize(blob) {
     const info = await inspect(blob);
     return { info, blob: blob.slice(0, blob.size, info.mime) }; // bytes stay identical; MIME follows actual container
   }
-  // 카톡용: 어떤 원본이든 휴대폰·카톡이 확실히 여는 일반 MP4(H.264 영상 + AAC 소리, 앞쪽에 목차)로 만들어요.
+  // 어디서나 재생되는 영상(카톡·아이폰·안드로이드·윈도우): 어떤 원본이든 휴대폰·카톡이 확실히 여는 일반 MP4(H.264 영상 + AAC 소리, 앞쪽에 목차)로 만들어요.
   // 이미 H.264/AAC면 다시 압축하지 않고 포장만 바꿔서 몇 초면 끝나요. 예전 Opus/VP9 영상은 이 컴퓨터에서 변환해요(서버로 보내지 않아요).
   const CORE = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm/';
   let ffmpegReady = null;
@@ -139,15 +143,15 @@ const Recording = (() => {
   function toShare(blob, info, onStatus = () => {}) {
     const job = converting.then(async () => {
       if (info.hasAudio === false) throw fault('NO_AUDIO_TRACK');
-      onStatus('카톡용 변환 준비 중… (처음 한 번은 1분 정도 걸려요)');
+      onStatus('영상 정리 준비 중… (처음 한 번은 1분 정도 걸려요)');
       const ff = await loadFFmpeg();
       const v = info.tracks.find(t => t.kind === 'video'), a = info.tracks.find(t => t.kind === 'audio');
       const copyV = !!v && ['avc1', 'avc3'].includes(v.codec), copyA = !!a && a.codec === 'aac';
       const input = 'in.' + (info.extension === 'bin' ? 'mp4' : info.extension), output = 'out.mp4';
-      const progress = ({ progress }) => { if (progress > 0 && progress <= 1) onStatus(`카톡용으로 바꾸는 중… ${Math.round(progress * 100)}%`); };
+      const progress = ({ progress }) => { if (progress > 0 && progress <= 1) onStatus(`어디서나 재생되는 영상으로 바꾸는 중… ${Math.round(progress * 100)}%`); };
       ff.on('progress', progress);
       try {
-        onStatus(copyV && copyA ? '카톡용으로 정리하는 중…' : '카톡용으로 바꾸는 중… (예전 형식이라 몇 분 걸릴 수 있어요)');
+        onStatus(copyV && copyA ? '영상 정리 중…' : '어디서나 재생되는 영상으로 바꾸는 중… (예전 형식이라 몇 분 걸릴 수 있어요)');
         await ff.writeFile(input, new Uint8Array(await blob.arrayBuffer()));
         const code = await ff.exec(['-i', input, '-map', '0:v:0', '-map', '0:a:0',
           ...(copyV ? ['-c:v', 'copy'] : ['-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-pix_fmt', 'yuv420p']),
@@ -164,6 +168,12 @@ const Recording = (() => {
     converting = job.catch(() => {});
     return job;
   }
+  // 어디서나 재생되는 영상: 이미 일반 MP4(H.264 + AAC)면 그대로, 아니면 바꿔서 돌려줘요.
+  async function universal(blob, onStatus) {
+    const info = await inspect(blob);
+    return info.shareable ? { blob: blob.slice(0, blob.size, 'video/mp4'), info } : toShare(blob, info, onStatus);
+  }
+  const preload = () => { loadFFmpeg().catch(() => {}); };
   function filename(name, info) { return String(name || 'recording').replace(/\.(mp4|webm|mov|bin)$/i, '').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_') + '.' + info.extension; }
   function download(blob, name) {
     const url = URL.createObjectURL(blob), a = document.createElement('a');
@@ -177,13 +187,13 @@ const Recording = (() => {
     if (code === 'NotAllowedError' || code === 'SecurityError') return '카메라·마이크 권한이 꺼져 있어요. 주소창의 사이트 권한에서 둘 다 허용한 뒤 초기화 버튼을 눌러 주세요.';
     if (code === 'NotFoundError' || code === 'NotReadableError') return '카메라·마이크를 찾거나 사용할 수 없어요. 연결을 확인하고 다른 녹화 앱을 닫은 뒤 초기화 버튼을 눌러 주세요.';
     if (code === 'NO_AUDIO') return '마이크 소리를 받을 수 없어요. 마이크 연결과 사이트 권한을 확인한 뒤 초기화 버튼을 눌러 주세요.';
-    if (code === 'TOO_LARGE' || status === 413) return '온라인 저장 용량을 넘었어요. ‘원본 다운로드’로 먼저 보관하고 선생님께 문의해 주세요.';
-    if (code === 'NO_AUDIO_TRACK') return '이 영상에는 소리가 녹음되지 않았어요. 카톡용으로 바꿔도 소리가 생기지 않아요.';
-    if (code === 'CONVERT_LOAD') return '카톡용 변환 도구를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.';
-    if (code === 'CONVERT_FAILED') return '카톡용으로 바꾸지 못했어요. 원본 다운로드로 보관한 뒤 선생님께 알려 주세요.';
+    if (code === 'TOO_LARGE' || status === 413) return '온라인 저장 용량을 넘었어요. ‘영상 다운로드’로 먼저 보관하고 선생님께 문의해 주세요.';
+    if (code === 'NO_AUDIO_TRACK') return '이 영상에는 소리가 녹음되지 않았어요.';
+    if (code === 'CONVERT_LOAD') return '영상 변환 도구를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.';
+    if (code === 'CONVERT_FAILED') return '영상을 바꾸지 못했어요. 다시 눌러 보고, 계속 안 되면 선생님께 알려 주세요.';
     if (code === 'NO_DATA') return '저장할 영상 데이터가 없어요. 카메라·마이크를 확인하고 다시 녹화해 주세요.';
-    if (status === 403 || code === '42501') return '저장 권한을 확인하지 못했어요. 녹화한 계정으로 다시 로그인해 주세요. 계속 실패하면 원본을 내려받고 선생님께 문의해 주세요.';
-    return '연결 또는 저장에 문제가 있어요. 영상은 이 창에 유지됩니다. 인터넷 연결을 확인하고 ‘저장’을 다시 눌러 주세요. 원본 다운로드로도 보관할 수 있어요.';
+    if (status === 403 || code === '42501') return '저장 권한을 확인하지 못했어요. 녹화한 계정으로 다시 로그인해 주세요. 계속 실패하면 영상을 내려받고 선생님께 문의해 주세요.';
+    return '연결 또는 저장에 문제가 있어요. 영상은 이 창에 유지됩니다. 인터넷 연결을 확인하고 ‘저장’을 다시 눌러 주세요. ‘영상 다운로드’로도 보관할 수 있어요.';
   }
   // Only allowlisted event labels are logged, never errors, URLs, blobs or student data.
   function log(event) { if (['capture', 'save', 'draft', 'playback', 'download', 'list', 'auth'].includes(event)) console.warn(`[recording:${event}] failed`); }
@@ -235,6 +245,6 @@ const Recording = (() => {
     }
     return { get: uid => run(uid, 'readonly', (s, k) => s.get(k)), put: (uid, value) => run(uid, 'readwrite', (s, k) => s.put(value, k)), remove: uid => run(uid, 'readwrite', (s, k) => s.delete(k)) };
   })();
-  return { MIME_TYPES, inspect, normalize, toShare, filename, download, message, log, Capture, Drafts, fault };
+  return { MIME_TYPES, inspect, normalize, toShare, universal, preload, filename, download, message, log, Capture, Drafts, fault };
 })();
 if (typeof module !== 'undefined') module.exports = Recording;

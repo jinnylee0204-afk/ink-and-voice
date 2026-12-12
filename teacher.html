@@ -332,8 +332,7 @@ async function openReview(key, keepNav) {
         <div class="rv-tools">
           <span class="rv-label">재생 속도</span>
           <div class="seg" id="rvSpeed">${[0.75, 1, 1.25].map(v => `<button data-rate="${v}" class="${v === 1 ? 'on' : ''}">${v}x</button>`).join('')}</div>
-          <button class="pill" id="rvDownload">⬇ 원본 다운로드</button>
-          <button class="pill" id="rvShare">💬 카톡용 다운로드</button>
+          <button class="pill" id="rvDownload">⬇ 영상 다운로드</button>
           <button class="pill" id="rvReload">영상 다시 불러오기</button>
           <span id="rvMediaMsg" role="status"></span>
         </div>
@@ -396,19 +395,19 @@ async function openReview(key, keepNav) {
       $('rvNoVideo').textContent = r.videoPath ? '영상을 불러오지 못했어요. 로그인과 연결을 확인한 뒤 다시 불러와 주세요.' : '영상 파일이 없어요.'; }
   };
   $('rvReload').onclick = reloadVideo;
-  $('rvVideo').onerror = () => { Recording.log('playback'); $('rvMediaMsg').textContent = '영상을 다시 불러오거나 원본 다운로드로 확인해 주세요.'; };
-  const downloadVideo = async share => {
-    const button = $(share ? 'rvShare' : 'rvDownload'), msg = $('rvMediaMsg');
+  $('rvVideo').onerror = () => { Recording.log('playback'); $('rvMediaMsg').textContent = '영상을 다시 불러오거나 ‘영상 다운로드’로 확인해 주세요.'; };
+  // 영상 다운로드: 카톡·아이폰·안드로이드·윈도우 어디서나 소리와 화면이 나오는 MP4로 내려받아요
+  $('rvDownload').onclick = async () => {
+    const button = $('rvDownload'), msg = $('rvMediaMsg');
     button.disabled = true; msg.textContent = '영상 파일 확인 중…';
     try {
-      const { blob, info } = await Cloud.download(r.videoPath);
-      const file = share ? await Recording.toShare(blob, info, t => { msg.textContent = t; }) : { blob, info };
-      Recording.download(file.blob, Recording.filename(`${s.name}_${r.date}_${r.title}${share ? '_카톡용' : ''}`, file.info));
-      msg.textContent = share ? '카톡용 영상을 내려받았어요. 이 파일을 카톡으로 보내 주세요.' : info.hasAudio === false ? '오디오 트랙이 없는 원본입니다.' : '다운로드를 시작했어요. 내려받은 파일을 재생해서 소리를 확인해 주세요.';
+      const { blob } = await Cloud.download(r.videoPath);
+      const file = await Recording.universal(blob, t => { msg.textContent = t; });
+      Recording.download(file.blob, Recording.filename(`${s.name}_${r.date}_${r.title}`, file.info));
+      msg.textContent = '영상을 내려받았어요. 카톡 등 어디로 보내도 소리와 화면이 나와요.';
     } catch (error) { Recording.log('download'); msg.textContent = Recording.message(error); }
     finally { button.disabled = false; }
   };
-  $('rvDownload').onclick = () => downloadVideo(false); $('rvShare').onclick = () => downloadVideo(true);
   reloadVideo();
 
 }
