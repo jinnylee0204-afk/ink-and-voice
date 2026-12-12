@@ -70,7 +70,9 @@ const FX = (() => {
   }
 
   function sizeCanvases() {
-    const vw = video.videoWidth || 640, vh = video.videoHeight || 480, k = Math.min(1, 960 / vw);
+    // 선명하게: PC는 1920(풀HD)까지, 휴대폰은 효과 처리가 버벅이지 않게 1280까지
+    const max = matchMedia('(pointer: coarse)').matches ? 1280 : 1920;
+    const vw = video.videoWidth || 640, vh = video.videoHeight || 480, k = Math.min(1, max / Math.max(vw, vh));
     const W = Math.round(vw * k), H = Math.round(vh * k);
     // 캔버스마다 따로 확인해요. (예전엔 화면 캔버스만 봐서, 녹화 창을 닫았다 다시 열면
     //  새로 만든 작업 캔버스가 기본 크기(300×150)로 남아 사람이 잘려 안 보였어요)

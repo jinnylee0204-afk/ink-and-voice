@@ -5,6 +5,7 @@ const Recording = (() => {
     'video/mp4;codecs=avc1,mp4a.40.2',
     'video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm',
   ];
+  const MAX_BYTES = 48 * 1024 * 1024;
   const fault = code => Object.assign(new Error(code), { code });
   const text = (bytes, a, b) => String.fromCharCode(...bytes.subarray(a, b));
   function boxes(bytes, from = 0, end = bytes.length) {
@@ -150,8 +151,10 @@ const Recording = (() => {
       for (const mime of [...MIME_TYPES.filter(m => MediaRecorder.isTypeSupported(m)), '']) {
         let rec;
         try {
-          rec = new MediaRecorder(this.source, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 700000, audioBitsPerSecond: 96000 });
-          rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+          rec = new MediaRecorder(this.source, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 2000000, audioBitsPerSecond: 128000 });
+          let bytes = 0;
+          // 온라인 저장 한도(50MB)를 넘기 전에 멈추고, 받은 부분까지 보관해요 (약 3분)
+          rec.ondataavailable = e => { if (!e.data.size) return; chunks.push(e.data); bytes += e.data.size; if (bytes > MAX_BYTES && rec.state === 'recording') interrupted(); };
           rec.onerror = () => { this.failed = true; this.onInterrupted(); if (rec.state !== 'inactive') rec.stop(); };
           rec.onstop = () => {
             remove(); this.source.getVideoTracks().forEach(t => t.stop());
