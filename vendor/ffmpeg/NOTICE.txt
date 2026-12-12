@@ -1,0 +1,2 @@
+@ffmpeg/ffmpeg 0.12.15 (dist/esm), MIT License, https://github.com/ffmpegwasm/ffmpeg.wasm
+ffmpeg-core 0.12.10 is loaded at runtime from cdn.jsdelivr.net (not stored here).

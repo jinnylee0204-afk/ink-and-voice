@@ -11,6 +11,7 @@ generate('webm',['-c:v','libvpx','-c:a','libopus']);
 const seed=Object.fromEntries(['mp4','webm'].map(ext=>[ext,fs.readFileSync(path.join(out,'legacy.'+ext)).toString('base64')]));
 const results=[];
 function pass(name){results.push(name);console.log('PASS',name)}
+function fastStart(file){const d=fs.readFileSync(file),t=[];for(let p=0;p+8<=d.length;){const n=d.readUInt32BE(p);t.push(d.toString('latin1',p+4,p+8));if(n<8)break;p+=n;}return t.indexOf('moov')>=0&&t.indexOf('moov')<t.indexOf('mdat')&&!t.includes('moof');}
 function verifyFile(file,share=false){
  const report=JSON.parse(execFileSync('ffprobe',['-v','error','-show_entries','format=format_name,duration:stream=codec_name,codec_type','-of','json',file],{encoding:'utf8'}));
  assert(report.streams.some(s=>s.codec_type==='audio'));assert(report.streams.some(s=>s.codec_type==='video'));
@@ -26,6 +27,7 @@ function verifyFile(file,share=false){
  const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  await context.route('**/*',async route=>{
   const url=new URL(route.request().url());
+  if(url.origin==='https://cdn.jsdelivr.net'&&url.pathname.startsWith('/npm/@ffmpeg/core@0.12.10/'))return route.continue();
   if(url.origin!=='http://127.0.0.1:8765')return route.fulfill({status:200,contentType:'text/javascript',body:''});
   const file=path.join(root,url.pathname);if(!file.startsWith(root+path.sep)||!fs.existsSync(file))return route.fulfill({status:404,body:''});
   const ext=path.extname(file),mime={'.html':'text/html','.js':'text/javascript','.png':'image/png'}[ext]||'application/octet-stream';
@@ -39,7 +41,7 @@ function verifyFile(file,share=false){
  assert(await page.evaluate(()=>testState.devices.flat().every(t=>t.readyState==='ended')));pass('recording stop releases camera and microphone');
  const original=await download('#draftDownload','recorded-original');const firstReport=verifyFile(original);
  const shareVisible=await page.locator('#draftShare').isVisible();
- if(shareVisible){const share=await download('#draftShare','recorded-share');verifyFile(share,true);assert.deepEqual(fs.readFileSync(original),fs.readFileSync(share));pass('share MP4 is actual H.264 + AAC with audible decoded audio');}
+ if(shareVisible){const share=await download('#draftShare','recorded-share');verifyFile(share,true);assert(fastStart(share));pass('KakaoTalk MP4 is flat fast-start H.264 + AAC with audible decoded audio');}
  pass('downloaded recording contains non-silent decoded audio');
  await page.evaluate(()=>testState.fail='hold');await page.click('#saveBtn');await page.waitForFunction(()=>!!testState.heldSave);
  assert((await page.textContent('#camMsg')).includes('확인'));assert(!(await page.textContent('#camMsg')).includes('완료'));assert(await page.locator('#saveBtn').isDisabled());
@@ -70,10 +72,10 @@ function verifyFile(file,share=false){
  await page.click('#closeRec');await page.evaluate(()=>testState.mediaMode='denied');await page.click('#openRec');await page.waitForFunction(()=>document.getElementById('camMsg').textContent.includes('권한'));await page.click('#closeRec');pass('permission denial gives actionable screen message');
  await page.evaluate(()=>testState.mediaMode='missing-audio');await page.click('#openRec');await page.waitForFunction(()=>!document.getElementById('recBtn').disabled);await page.click('#recBtn');await page.waitForFunction(()=>document.getElementById('camMsg').textContent.includes('마이크'));assert(await page.locator('#saveBtn').isDisabled());await page.click('#closeRec');pass('missing audio cannot silently start recording');
  await page.evaluate(()=>testState.mediaMode='');
- for(const ext of ['mp4','webm']){await page.click(`tr[data-id="legacy-${ext}"] td:nth-child(3)`);await page.waitForFunction(()=>document.getElementById('fbVideo').readyState>=2);await page.evaluate(()=>document.getElementById('fbVideo').play());await page.waitForFunction(()=>document.getElementById('fbVideo').currentTime>.1);assert((await page.textContent('.rs-fb')).includes('Existing teacher feedback'));const file=await download('#fbDown','existing-'+ext);verifyFile(file,ext==='mp4');if(ext==='webm'){await page.click('#fbShare');await page.waitForFunction(()=>document.getElementById('fbMediaMsg').textContent.includes('별도 변환'));}await page.click('#fbClose');}
+ for(const ext of ['mp4','webm']){await page.click(`tr[data-id="legacy-${ext}"] td:nth-child(3)`);await page.waitForFunction(()=>document.getElementById('fbVideo').readyState>=2);await page.evaluate(()=>document.getElementById('fbVideo').play());await page.waitForFunction(()=>document.getElementById('fbVideo').currentTime>.1);assert((await page.textContent('.rs-fb')).includes('Existing teacher feedback'));const file=await download('#fbDown','existing-'+ext);verifyFile(file,ext==='mp4');if(ext==='webm'){const kakao=await download('#fbShare','existing-webm-kakao');verifyFile(kakao,true);assert(fastStart(kakao));}await page.click('#fbClose');}
  pass('existing MP4/WebM playback, downloads and teacher feedback remain accessible');
  await page.evaluate(()=>testState.delayPermission=true);await page.click('#openRec');await page.waitForFunction(()=>!!testState.releasePermission);await page.click('#closeRec');await page.evaluate(()=>testState.releasePermission());await page.waitForFunction(()=>testState.devices.at(-1).every(t=>t.readyState==='ended'));await page.evaluate(()=>testState.delayPermission=false);pass('closing while permission is pending stops late camera/microphone tracks');
- await page.evaluate(()=>testState.forceWebm=true);await take();assert(!(await page.locator('#draftShare').isVisible()));const fallback=await download('#draftDownload','fallback-webm');assert.equal(path.extname(fallback),'.webm');verifyFile(fallback);pass('unsupported AAC browser keeps an audible WebM original without false sharing claim');
+ await page.evaluate(()=>testState.forceWebm=true);await take();const fallback=await download('#draftDownload','fallback-webm');assert.equal(path.extname(fallback),'.webm');verifyFile(fallback);const kakao=await download('#draftShare','fallback-kakao');verifyFile(kakao,true);assert(fastStart(kakao));pass('WebM-only browser keeps audible original and converts a KakaoTalk MP4');
  await page.click('#closeRec');await page.reload();await page.waitForSelector('#draftDownload:visible');verifyFile(await download('#draftDownload','restored-webm'));pass('restored local draft downloads with original container and audio');
  await page.click('#camReset');await page.waitForFunction(()=>!document.getElementById('recBtn').disabled);await page.click('#recBtn');await page.waitForFunction(()=>document.getElementById('recBtn').textContent.includes('정지'));await page.waitForTimeout(1200);
  await page.evaluate(()=>testState.devices.at(-1).find(t=>t.kind==='audio').dispatchEvent(new Event('ended')));await page.waitForFunction(()=>!document.getElementById('saveBtn').disabled);assert((await page.textContent('#camMsg')).includes('중단'));verifyFile(await download('#draftDownload','interrupted'));assert(await page.evaluate(()=>testState.devices.flat().every(t=>t.readyState==='ended')));pass('microphone interruption preserves final chunks and releases devices');

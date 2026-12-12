@@ -360,7 +360,7 @@
       <div class="cam-msg" id="formatMsg" role="status"></div>
       <div class="row">
         <button class="pill" id="draftDownload" hidden>원본 다운로드</button>
-        <button class="pill" id="draftShare" hidden>공유용 MP4 다운로드</button>
+        <button class="pill" id="draftShare" hidden>💬 카톡용 다운로드</button>
         <button class="pill" id="reloginToggle" hidden>다시 로그인</button>
       </div>
       <form id="reloginForm" hidden>
@@ -628,7 +628,7 @@ async function openFeedback(id) {
           <div class="rs-novideo" id="fbNoVideo" hidden>영상 파일이 없어요.</div></div>
         <div class="row">
           <button class="pill" id="fbDown">⬇ 원본 다운로드</button>
-          <button class="pill" id="fbShare">공유용 MP4 다운로드</button>
+          <button class="pill" id="fbShare">💬 카톡용 다운로드</button>
           <button class="pill" id="fbReload">영상 다시 불러오기</button>
           <span id="fbMediaMsg" role="status"></span>
           <button class="pill red" id="fbDel">삭제</button>
@@ -666,9 +666,9 @@ async function openFeedback(id) {
     button.disabled = true; msg.textContent = '영상 파일 확인 중…';
     try {
       const { blob, info } = await Cloud.download(r.videoPath);
-      if (share && !info.shareable) { msg.textContent = '이 원본은 공유용 MP4 형식이 아니에요. 원본 다운로드는 가능하며, H.264 영상·AAC 음성으로 별도 변환이 필요해요.'; return; }
-      Recording.download(blob, Recording.filename(`${r.date}_${r.title}${share ? '_공유용' : ''}`, info));
-      msg.textContent = info.hasAudio === false ? '오디오 트랙이 없는 원본입니다.' : '다운로드를 시작했어요. 내려받은 파일을 재생해서 소리를 확인해 주세요.';
+      const file = share ? await Recording.toShare(blob, info, t => { msg.textContent = t; }) : { blob, info };
+      Recording.download(file.blob, Recording.filename(`${r.date}_${r.title}${share ? '_카톡용' : ''}`, file.info));
+      msg.textContent = share ? '카톡용 영상을 내려받았어요. 이 파일을 카톡으로 보내 주세요.' : info.hasAudio === false ? '오디오 트랙이 없는 원본입니다.' : '다운로드를 시작했어요. 내려받은 파일을 재생해서 소리를 확인해 주세요.';
     } catch (error) { Recording.log('download'); msg.textContent = Recording.message(error); }
     finally { button.disabled = false; }
   };
@@ -735,7 +735,7 @@ function refreshCaptureButtons() {
   $('closeRec').disabled = $('xRec').disabled = saving || !!finishing;
   $('titleInput').disabled = $('scriptInput').disabled = saving || !!draft?.submitted;
   $('draftDownload').hidden = !lastBlob;
-  $('draftShare').hidden = !lastBlob || !draft?.info?.shareable;
+  $('draftShare').hidden = !lastBlob || draft?.info?.hasAudio === false;
 }
 function releaseDevices() {
   cameraEpoch++;
@@ -770,8 +770,7 @@ function showDraft() {
   $('stage').hidden = !!lastBlob;
   $('formatMsg').textContent = !lastBlob ? '' : draft.info?.hasAudio === false
     ? '오디오 트랙이 없는 영상입니다. 원본을 보관하고 마이크 연결을 확인해 주세요.'
-    : draft.info?.shareable ? '공유용 MP4 형식이 확인됐어요. 저장 전 재생해서 목소리를 확인해 주세요.'
-    : '원본 영상은 저장·다운로드할 수 있어요. 이 파일은 공유용 MP4 형식이 확인되지 않아 별도 변환이 필요할 수 있어요.';
+    : '저장 전 재생해서 목소리를 확인해 주세요. 카톡으로 보낼 땐 ‘카톡용 다운로드’를 눌러 주세요.';
   refreshCaptureButtons();
 }
 function updateDraftText() {
@@ -1065,8 +1064,16 @@ $('recBtn').onclick = async () => {
 $('draftDownload').onclick = () => {
   if (lastBlob) Recording.download(lastBlob, Recording.filename(draft.rec.title, draft.info || { extension: 'bin' }));
 };
-$('draftShare').onclick = () => {
-  if (lastBlob && draft.info?.shareable) Recording.download(lastBlob, Recording.filename(draft.rec.title + '_공유용', draft.info));
+$('draftShare').onclick = async () => {
+  if (!lastBlob) return;
+  const button = $('draftShare'), msg = $('formatMsg'), blob = lastBlob, title = draft.rec.title;
+  button.disabled = true;
+  try {
+    const file = await Recording.toShare(blob, draft.info || await Recording.inspect(blob), t => { msg.textContent = t; });
+    Recording.download(file.blob, Recording.filename(title + '_카톡용', file.info));
+    msg.textContent = '카톡용 영상을 내려받았어요. 이 파일을 카톡으로 보내 주세요.';
+  } catch (error) { Recording.log('download'); msg.textContent = Recording.message(error); }
+  finally { button.disabled = false; }
 };
 $('saveBtn').onclick = async () => {
   if (!lastBlob || saving || capture || finishing) return;

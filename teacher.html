@@ -333,7 +333,7 @@ async function openReview(key, keepNav) {
           <span class="rv-label">재생 속도</span>
           <div class="seg" id="rvSpeed">${[0.75, 1, 1.25].map(v => `<button data-rate="${v}" class="${v === 1 ? 'on' : ''}">${v}x</button>`).join('')}</div>
           <button class="pill" id="rvDownload">⬇ 원본 다운로드</button>
-          <button class="pill" id="rvShare">공유용 MP4 다운로드</button>
+          <button class="pill" id="rvShare">💬 카톡용 다운로드</button>
           <button class="pill" id="rvReload">영상 다시 불러오기</button>
           <span id="rvMediaMsg" role="status"></span>
         </div>
@@ -402,9 +402,9 @@ async function openReview(key, keepNav) {
     button.disabled = true; msg.textContent = '영상 파일 확인 중…';
     try {
       const { blob, info } = await Cloud.download(r.videoPath);
-      if (share && !info.shareable) { msg.textContent = '이 원본은 공유용 MP4 형식이 아니에요. 원본을 내려받아 H.264 영상·AAC 음성으로 변환해 주세요.'; return; }
-      Recording.download(blob, Recording.filename(`${s.name}_${r.date}_${r.title}${share ? '_공유용' : ''}`, info));
-      msg.textContent = info.hasAudio === false ? '오디오 트랙이 없는 원본입니다.' : '다운로드를 시작했어요. 내려받은 파일을 재생해서 소리를 확인해 주세요.';
+      const file = share ? await Recording.toShare(blob, info, t => { msg.textContent = t; }) : { blob, info };
+      Recording.download(file.blob, Recording.filename(`${s.name}_${r.date}_${r.title}${share ? '_카톡용' : ''}`, file.info));
+      msg.textContent = share ? '카톡용 영상을 내려받았어요. 이 파일을 카톡으로 보내 주세요.' : info.hasAudio === false ? '오디오 트랙이 없는 원본입니다.' : '다운로드를 시작했어요. 내려받은 파일을 재생해서 소리를 확인해 주세요.';
     } catch (error) { Recording.log('download'); msg.textContent = Recording.message(error); }
     finally { button.disabled = false; }
   };
