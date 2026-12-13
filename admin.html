@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ink &amp; Voice 회원 관리</title>
+<script src="monitor.js?v=44df8f9321"></script>
 <script>document.documentElement.style.visibility = 'hidden'; setTimeout(() => document.documentElement.style.visibility = '', 10000);</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.min.js"></script>
-<script src="recording.js?v=20261210b"></script>
-<script src="auth.js?v=20261210b"></script>
+<script src="recording.js?v=d28e1921bf"></script>
+<script src="auth.js?v=bb5e47e09a"></script>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
   :root { --bg: #7fa9db; --yellow: #ddd400; --indigo: #3f4194; --panel: #dfe3ef; --head: #bcd9f2;
@@ -88,7 +89,7 @@
 <body>
 <header class="topbar">
   <a class="brand" href="login.html" title="메인 화면으로">
-    <img class="brand-logo" src="logo-knowhow.png" alt="KNOWHOW NEWYORK">
+    <img onerror="this.style.display='none'" class="brand-logo" src="logo-knowhow.png" alt="KNOWHOW NEWYORK">
     <h1 class="logo"><span class="ink">Ink</span> <span class="amp">&amp;</span> <span class="voice">voice</span> <span class="badge">TEACHER</span></h1>
   </a>
   <nav class="nav"><button class="logout" id="logout">LOG-OUT</button><div class="nav-links"><a href="teacher.html">피드백</a><a class="on" href="admin.html">회원 관리</a><button class="pw-btn" id="pwBtn" title="선생님 비밀번호 바꾸기">🔑 비밀번호</button></div></nav>

@@ -19,7 +19,7 @@ const FX = (() => {
   let running = false, raf = 0, lastTs = 0, frameNo = 0, invertMask = false;
   let head = null, lostFrames = 0;
   let videoCallback = null, lastFrameTime = -1, lastRenderTime = -Infinity;
-  let lastFaceTime = -Infinity, cachedLandmarks = null;
+  let lastFaceTime = -Infinity, cachedLandmarks = null, lastSegTime = -Infinity;
   let beautyCanvas, beautyCtx;
   // 화질과 부드러움: PC는 풀HD(긴 쪽 1920), 휴대폰은 HD(긴 쪽 1280)로 처리해요.
   //  휴대폰에서 풀HD로 효과를 매 장면 처리하면 버거워서 영상이 뚝뚝 끊겼어요.
@@ -144,7 +144,9 @@ const FX = (() => {
       cachedLandmarks = f ? f.map(p => ({ x: (1 - p.x) * W, y: p.y * H })) : null; // 거울 모드 좌표
     }
     const lm = cachedLandmarks;
-    if (runSeg) {
+    // 휴대폰: 인물 분리는 1초에 15번만 (그 사이엔 직전 윤곽을 써요). 매 장면 분리하면 휴대폰이 밀려서 화면이 멈춘 것처럼 보였어요
+    if (runSeg && ts - lastSegTime >= (MOBILE ? 1000 / 15 : 0)) {
+      lastSegTime = ts;
       const r = segmenter.segmentForVideo(frame, ts);
       try {
         if (r.confidenceMasks && r.confidenceMasks[0]) updateMask(r.confidenceMasks[0]);
@@ -330,7 +332,9 @@ const FX = (() => {
         if (gapFrames > 60 && frameGap > 45) { maxDim = maxDim > 1280 ? 1280 : 960; gapFrames = 0; }
       }
     }
-    if (typeof video.requestVideoFrameCallback === 'function') videoCallback = video.requestVideoFrameCallback(loop);
+    // 아이폰 사파리는 화면에 안 보이게 숨긴 카메라 영상에서 '새 장면' 알림을 잘 안 보내서 화면이 멈춘 것처럼 보일 수 있어요.
+    // 휴대폰은 화면 새로 그릴 때마다(requestAnimationFrame) 카메라 장면이 바뀌었는지 직접 확인해요.
+    if (!MOBILE && typeof video.requestVideoFrameCallback === 'function') videoCallback = video.requestVideoFrameCallback(loop);
     else raf = requestAnimationFrame(loop);
   }
 
@@ -341,7 +345,7 @@ const FX = (() => {
     get state() { return mlState; },
     start(v, c, statusCb) {
       cancelLoop();
-      lastFrameTime = -1; lastRenderTime = lastFaceTime = -Infinity; cachedLandmarks = null;
+      lastFrameTime = -1; lastRenderTime = lastFaceTime = lastSegTime = -Infinity; cachedLandmarks = null;
       maxDim = START_DIM; frameGap = 0; gapFrames = 0; sizeLocked = false;
       video = v; canvas = c; octx = c.getContext('2d');
       scanvas = document.createElement('canvas'); ctx = scanvas.getContext('2d');   // 효과를 다 그리는 작업 화면

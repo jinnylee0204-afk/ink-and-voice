@@ -127,15 +127,12 @@ const Recording = (() => {
   // 이미 H.264/AAC면 다시 압축하지 않고 포장만 바꿔서 몇 초면 끝나요. 예전 Opus/VP9 영상은 이 컴퓨터에서 변환해요(서버로 보내지 않아요).
   const CORE = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm/';
   let ffmpegReady = null;
-  async function blobURL(url, type) {
-    const res = await fetch(url); if (!res.ok) throw fault('CONVERT_LOAD');
-    return URL.createObjectURL(new Blob([await res.arrayBuffer()], { type }));
-  }
   function loadFFmpeg() {
     return ffmpegReady ??= (async () => {
       const { FFmpeg } = await import(new URL('vendor/ffmpeg/index.js', document.baseURI).href);
       const ff = new FFmpeg();
-      await ff.load({ coreURL: await blobURL(CORE + 'ffmpeg-core.js', 'text/javascript'), wasmURL: await blobURL(CORE + 'ffmpeg-core.wasm', 'application/wasm') });
+      // 주소를 바로 넘겨요 (예전엔 30MB를 한 번 더 복사해서 휴대폰 메모리를 많이 썼어요)
+      await ff.load({ coreURL: CORE + 'ffmpeg-core.js', wasmURL: CORE + 'ffmpeg-core.wasm' });
       return ff;
     })().catch(error => { ffmpegReady = null; throw error.code ? error : fault('CONVERT_LOAD'); });
   }

@@ -4,11 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ink &amp; Voice 낭독 녹음</title>
+<script src="monitor.js?v=44df8f9321"></script>
 <!-- 로그인 확인이 끝날 때까지 화면을 잠깐 숨겨요 (10초 안에 안 끝나면 그냥 보여요) -->
 <script>document.documentElement.style.visibility = 'hidden'; setTimeout(() => document.documentElement.style.visibility = '', 10000);</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.min.js"></script>
-<script src="recording.js?v=20261210b"></script>
-<script src="auth.js?v=20261210b"></script>
+<script src="recording.js?v=d28e1921bf"></script>
+<script src="auth.js?v=bb5e47e09a"></script>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -251,7 +252,7 @@
   .pill:disabled { opacity: .4; cursor: default; }
 
   @media (max-width: 1100px) {
-    .app, .app.with-feedback { grid-template-columns: 1fr; }
+    .app, .app.with-feedback { grid-template-columns: minmax(0, 1fr); }  /* 1fr만 쓰면 안쪽 내용 최소 폭 때문에 375px 휴대폰에서 9px 넘쳐 잘렸어요 */
     .side { max-width: 520px; }
   }
   @media (max-width: 640px) {
@@ -272,7 +273,7 @@
 <body>
 <header class="topbar">
   <a class="brand" href="login.html" title="메인 화면으로">
-    <img class="brand-logo" src="logo-knowhow.png" alt="KNOWHOW NEWYORK">
+    <img onerror="this.style.display='none'" class="brand-logo" src="logo-knowhow.png" alt="KNOWHOW NEWYORK">
     <h1 class="logo"><span class="ink">Ink</span> <span class="amp">&amp;</span> <span class="voice">voice</span></h1>
   </a>
   <button class="logout" id="logout">LOG-OUT</button>
@@ -432,9 +433,9 @@
   </div>
 </div>
 
-<script src="effects.js?v=20261128e"></script>
-<script src="camera.js?v=20261210b"></script>
-<script src="ocr.js?v=20261129a"></script>
+<script src="effects.js?v=1a62472a8d"></script>
+<script src="camera.js?v=6efdd40759"></script>
+<script src="ocr.js?v=b9c89b1ffd"></script>
 <script type="module">
 const user = await Auth.guard('student');
 // ---------- 예전 저장소 (이 브라우저의 IndexedDB 영상 / localStorage 목록) ----------
@@ -798,7 +799,8 @@ $('titleInput').addEventListener('input', persistDraft);
 $('scriptInput').addEventListener('input', persistDraft);
 $('openRec').onclick = async () => {
   if ($('modal').classList.contains('open')) return;
-  Recording.preload(); // 녹화하는 동안 영상 정리 도구를 미리 받아 둬요
+  // PC는 녹화하는 동안 영상 정리 도구를 미리 받아 둬요. 휴대폰은 카메라·효과가 먼저라 녹화를 마친 뒤에 받아요
+  if (!matchMedia('(pointer: coarse)').matches) Recording.preload();
   $('modal').classList.add('open');
   if (lastBlob) { showDraft(); $('camMsg').textContent = '저장하지 않은 영상이 있어요. 재생·다운로드하거나 저장을 다시 시도할 수 있어요.'; }
   else await openCamera();
@@ -1028,8 +1030,10 @@ function finishCapture() {
       lastBlob = blob; // Keep the bytes even if inspection or local persistence fails.
       try { const normalized = await Recording.normalize(blob); lastBlob = normalized.blob; draft.info = normalized.info; }
       catch { draft.info = null; Recording.log('capture'); }
-      // 녹화를 마치면 바로 어디서나(카톡·아이폰·안드로이드·윈도우) 재생되는 일반 MP4로 정리해서 그 파일을 저장해요.
-      // 정리하지 못하면 받은 그대로 보관해요 (영상을 잃지 않는 게 먼저예요)
+      // 받은 그대로 먼저 이 기기에 보관해요 (정리하다 휴대폰 메모리가 모자라 창이 다시 열려도 영상을 잃지 않게)
+      draft.blob = lastBlob; await persistDraft();
+      // 그다음 어디서나(카톡·아이폰·안드로이드·윈도우) 재생되는 일반 MP4로 정리해서 그 파일을 저장해요.
+      // 정리하지 못하면 받은 그대로 보관해요
       if (draft.info?.hasAudio !== false) {
         try { const u = await Recording.universal(lastBlob, t => { $('camMsg').textContent = t; }); lastBlob = u.blob; draft.info = u.info; }
         catch { Recording.log('capture'); }

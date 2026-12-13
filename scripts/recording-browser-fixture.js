@@ -3,7 +3,10 @@ module.exports = function fixture(seed) {
   const student = { id: '11111111-1111-4111-8111-111111111111', login_id: 'test-student', role: 'student', name: 'Test Student' };
   const teacher = { id: '22222222-2222-4222-8222-222222222222', login_id: 'test-teacher', role: 'teacher', name: 'Test Teacher' };
   const initial = ['mp4', 'webm'].map(ext => ({ id: `legacy-${ext}`, student: student.id, title: `Legacy ${ext}`, date: '12. 10. 26', script: 'Synthetic test only.', feedback: 'Existing teacher feedback.', feedback_at: '2026-12-01', video_path: `legacy.${ext}`, created_at: '2026-12-01' }));
-  const state = window.testState = { session: true, expires: false, refreshes: 0, uploads: 0, rowWrites: 0, fail: '', devices: [], mediaMode: '', role: location.pathname.includes('teacher') ? 'teacher' : 'student', delayPermission: false, heldSave: null };
+  const kept = k => { try { return localStorage.getItem(k); } catch { return null; } };
+  const keep = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+  // Login state survives page navigation like a real session (test-only keys, synthetic accounts only).
+  const state = window.testState = { session: kept('testSession') !== '0', expires: false, refreshes: 0, uploads: 0, rowWrites: 0, fail: '', devices: [], mediaMode: '', role: kept('testRole') || (/teacher|admin/.test(location.pathname) ? 'teacher' : 'student'), delayPermission: false, heldSave: null };
   const records = () => JSON.parse(localStorage.getItem('testRecords') || JSON.stringify(initial));
   const saveRecords = rows => localStorage.setItem('testRecords', JSON.stringify(rows));
   const blobs = new Map(Object.entries(seed).map(([ext, data]) => [`legacy.${ext}`, new Blob([Uint8Array.from(atob(data), c=>c.charCodeAt(0))], {type:`video/${ext}`})]));
@@ -41,8 +44,8 @@ module.exports = function fixture(seed) {
   const client={ from:query, auth:{
     async getSession(){return {data:{session:state.session?session():null},error:null}},
     async refreshSession(){state.refreshes++;state.expires=false;return {data:{session:state.session?session():null},error:null}},
-    async signInWithPassword(){state.session=true;return {data:{user:session().user,session:session()},error:null}},
-    async signOut(){state.session=false;return {error:null}}
+    async signInWithPassword({email,password}={}){if(email&&!/^test-(student|teacher)@/.test(email)||password==='iv-wrong')return {data:{user:null,session:null},error:{status:400,code:'invalid_credentials',message:'Invalid login credentials'}};if(email){state.role=email.startsWith('test-teacher')?'teacher':'student';keep('testRole',state.role);}state.session=true;keep('testSession','1');return {data:{user:session().user,session:session()},error:null}},
+    async signOut(){state.session=false;keep('testSession','0');return {error:null}}
   },storage:{from:()=>({
     async upload(key,blob,opts){
       state.uploads++;state.lastUpload={key,type:blob.type,opts};

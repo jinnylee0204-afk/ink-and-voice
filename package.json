@@ -1,0 +1,22 @@
+{
+  "name": "ink-and-voice-qa",
+  "private": true,
+  "description": "Ink & Voice 자동 품질 검사 (화면 비교·배치·기능·녹화 회귀 테스트). 사이트 자체는 빌드 없이 그대로 배포돼요.",
+  "scripts": {
+    "check": "node scripts/qa/static-checks.cjs",
+    "stamp": "node scripts/qa/stamp-versions.cjs",
+    "test": "npm run check && npm run test:server && npm run test:functional && npm run test:layout && npm run test:visual && npm run test:recording",
+    "test:server": "cd server && npm test",
+    "test:functional": "playwright test tests/functional",
+    "test:layout": "playwright test tests/layout",
+    "test:visual": "playwright test tests/visual --project=chromium",
+    "test:recording": "node scripts/test-recording-browser.cjs",
+    "baseline:candidates": "node scripts/qa/baseline.cjs candidates",
+    "baseline:review": "node scripts/qa/baseline.cjs review",
+    "baseline:approve": "node scripts/qa/baseline.cjs approve",
+    "report": "playwright show-report qa-results/html"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}

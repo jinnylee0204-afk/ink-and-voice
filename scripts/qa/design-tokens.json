@@ -1,0 +1,19 @@
+{
+  "_설명": "공통 디자인 값의 기준표. 각 페이지 <style>의 :root 변수는 이 값과 같아야 해요 (페이지마다 필요한 것만 써도 돼요). 디자인을 일부러 바꿀 때만 여기와 페이지를 함께 고쳐요.",
+  "colors": {
+    "--bg": "#7fa9db",
+    "--yellow": "#ddd400",
+    "--indigo": "#3f4194",
+    "--panel": "#dfe3ef",
+    "--head": "#bcd9f2",
+    "--ink": "#111",
+    "--blue": "#2a6bbf",
+    "--red": "#e3161b",
+    "--muted": "#4a5470",
+    "--green": "#1f6b3a",
+    "--person": "#5590cc"
+  },
+  "font": "\"Noto Serif KR\", \"Times New Roman\", serif",
+  "fontUrl": "https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&display=swap",
+  "logo": { "file": "logo-knowhow.png", "width": 600, "height": 636, "maxDisplayHeight": 84 }
+}

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ink &amp; Voice 회원가입</title>
+<script src="monitor.js?v=44df8f9321"></script>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
   :root { --bg: #7fa9db; --yellow: #ddd400; --indigo: #3f4194; --panel: #dfe3ef; --ink: #111; --red: #e3161b; --muted: #4a5470; }
@@ -47,7 +48,7 @@
 </head>
 <body>
 <div class="wrap">
-  <a class="brand" href="login.html" title="메인 화면으로"><img class="brand-logo" src="logo-knowhow.png" alt="KNOWHOW NEWYORK"><h1 class="logo"><span class="ink">Ink</span> <span class="amp">&amp;</span> <span class="voice">voice</span></h1></a>
+  <a class="brand" href="login.html" title="메인 화면으로"><img onerror="this.style.display='none'" class="brand-logo" src="logo-knowhow.png" alt="KNOWHOW NEWYORK"><h1 class="logo"><span class="ink">Ink</span> <span class="amp">&amp;</span> <span class="voice">voice</span></h1></a>
   <form class="box" id="form" novalidate>
     <h2>JOIN</h2>
 
@@ -108,8 +109,8 @@
   <p class="back">이미 계정이 있나요? <a href="login.html">로그인</a></p>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.min.js"></script>
-<script src="recording.js?v=20261210b"></script>
-<script src="auth.js?v=20261210b"></script>
+<script src="recording.js?v=d28e1921bf"></script>
+<script src="auth.js?v=bb5e47e09a"></script>
 <script>
   const $ = id => document.getElementById(id);
   Auth.ready().then(a => { if (a) location.replace(Auth.home(a)); }).catch(() => {});

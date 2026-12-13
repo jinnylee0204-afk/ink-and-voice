@@ -12,15 +12,19 @@ try { execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' }); } catch { ffmpe
 test('실제 컨테이너·코덱 검사: AAC/Opus, 무음 트랙, 잘못된 확장자 구분', { skip: !ffmpeg }, async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'iv-formats-'));
   try {
-    const generate = (name, audio) => {
+    // 카톡용 MP4는 moov가 앞에 있어야(fast-start) 공유 가능으로 봐요 → 샘플 MP4도 fast-start로 만들어요
+    const generate = (name, audio, faststart = name.endsWith('mp4')) => {
       const target = path.join(dir, name);
       execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=160x120:rate=10',
         ...(audio ? ['-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=48000'] : []), '-t', '0.3',
-        '-c:v', name.endsWith('webm') ? 'libvpx' : 'libx264', ...(audio ? ['-c:a', audio] : ['-an']), '-y', target]);
+        '-c:v', name.endsWith('webm') ? 'libvpx' : 'libx264', ...(audio ? ['-c:a', audio] : ['-an']),
+        ...(faststart ? ['-movflags', '+faststart'] : []), '-y', target]);
       return new Blob([readFileSync(target)], { type: 'video/mp4' });
     };
     const aac = await R.inspect(generate('aac.mp4', 'aac'));
     assert.equal(aac.shareable, true); assert.equal(aac.hasAudio, true);
+    const notFlat = await R.inspect(generate('aac-moov-last.mp4', 'aac', false));
+    assert.equal(notFlat.hasAudio, true); assert.equal(notFlat.shareable, false);
     const opus = await R.inspect(generate('opus.mp4', 'libopus'));
     assert.equal(opus.container, 'mp4'); assert.equal(opus.hasAudio, true); assert.equal(opus.shareable, false);
     assert.equal(opus.tracks.find(t => t.kind === 'audio').codec, 'Opus');

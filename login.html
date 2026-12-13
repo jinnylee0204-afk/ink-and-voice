@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ink &amp; Voice 로그인</title>
+<script src="monitor.js?v=44df8f9321"></script>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
   :root { --bg: #7fa9db; --yellow: #ddd400; --indigo: #3f4194; --panel: #dfe3ef; --head: #bcd9f2; --ink: #111; --red: #e3161b; }
@@ -39,7 +40,7 @@
 </head>
 <body>
 <div class="wrap">
-  <a class="brand" href="login.html" title="메인 화면으로"><img class="brand-logo" src="logo-knowhow.png" alt="KNOWHOW NEWYORK"><h1 class="logo"><span class="ink">Ink</span> <span class="amp">&amp;</span> <span class="voice">voice</span></h1></a>
+  <a class="brand" href="login.html" title="메인 화면으로"><img onerror="this.style.display='none'" class="brand-logo" src="logo-knowhow.png" alt="KNOWHOW NEWYORK"><h1 class="logo"><span class="ink">Ink</span> <span class="amp">&amp;</span> <span class="voice">voice</span></h1></a>
   <form class="box" id="form">
     <h2>LOG-IN</h2>
     <div class="ok" id="ok" hidden></div>
@@ -54,8 +55,8 @@
   <p class="join">처음 오셨나요? <a href="signup.html">회원가입</a></p>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.min.js"></script>
-<script src="recording.js?v=20261210b"></script>
-<script src="auth.js?v=20261210b"></script>
+<script src="recording.js?v=d28e1921bf"></script>
+<script src="auth.js?v=bb5e47e09a"></script>
 <script>
   Auth.ready().then(a => { if (a) location.replace(Auth.home(a)); }).catch(() => {});
   // 회원가입 직후: 아이디를 채워 주고 안내 문구 보여주기
